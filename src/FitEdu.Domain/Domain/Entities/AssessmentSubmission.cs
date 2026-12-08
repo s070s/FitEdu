@@ -24,6 +24,12 @@ public class AssessmentSubmission
     /// </summary>
     public string? SummaryJson { get; set; }
 
+    /// <summary>
+    /// The definition's schema at submit time, so the answers keep their questions after an admin edit.
+    /// Not personal data, so it is not encrypted. Null on rows saved before it existed.
+    /// </summary>
+    public string? SchemaSnapshotJson { get; set; }
+
     public DateTimeOffset SubmittedAt { get; set; } = DateTimeOffset.UtcNow;
 
     // Navigation

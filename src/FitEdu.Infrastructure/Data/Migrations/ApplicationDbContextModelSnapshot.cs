@@ -147,6 +147,9 @@ namespace FitEdu.Infrastructure.Data.Migrations
                     b.Property<Guid>("AssessmentDefinitionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("SchemaSnapshotJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("datetimeoffset");
 

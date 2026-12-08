@@ -29,6 +29,10 @@ public class AssessmentSubmissionConfiguration : IEntityTypeConfiguration<Assess
         builder.Property(s => s.SummaryJson)
             .HasMaxLength(60_000);
 
+        // P07-4: a copy of the definition's schema (nvarchar(max), nullable). It holds no personal data,
+        // so unlike the answers it is not encrypted.
+        builder.Property(s => s.SchemaSnapshotJson);
+
         builder.HasIndex(s => new { s.UserId, s.SubmittedAt })
             .IsDescending(false, true); // DESC on SubmittedAt
 
