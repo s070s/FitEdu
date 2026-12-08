@@ -3,7 +3,9 @@ using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
+using FitEdu.Shared.Resources;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Pages;
 using Shouldly;
@@ -49,7 +51,7 @@ public class AssessmentSubmissionPagesTests : BunitContext
 
         cut.FindAll("dl dt").Select(label => label.TextContent).ToList().ShouldBe(["Hours of sleep", "Notes"]);
         cut.FindAll("dl dd").Select(value => value.TextContent).ToList().ShouldBe(["Seven", "—"]);
-        _assessmentConsumer.DidNotReceive().GetAssessmentAsync(Arg.Any<Guid>(), Arg.Any<string>());
+        _assessmentConsumer.DidNotReceive().LookupAssessmentAsync(Arg.Any<Guid>(), Arg.Any<string>());
     }
 
     [Fact]
@@ -64,6 +66,20 @@ public class AssessmentSubmissionPagesTests : BunitContext
 
         cut.FindAll("dl dt").Count.ShouldBe(0);
         cut.Find("pre").TextContent.ShouldBe("unreadable");
+    }
+
+    [Fact]
+    public void History_UnreadableAnswers_ShowASentenceInsteadOfTheMarker()
+    {
+        var submission = Submission(answers: [], answersJson: UnreadableAnswers.Marker) with { SummaryJson = UnreadableAnswers.Marker };
+        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(new PagedResult<AssessmentSubmissionDto>([submission], 1, 1, 10));
+        var cut = Render<AssessmentHistory>();
+
+        cut.Find("button.latest-submission__action").Click();
+
+        cut.Markup.ShouldNotContain(UnreadableAnswers.Marker);
+        cut.Markup.ShouldContain(AssessmentRes.AnswersUnreadable);
     }
 
     [Fact]
@@ -100,5 +116,20 @@ public class AssessmentSubmissionPagesTests : BunitContext
         cut.FindAll("dl dt").Select(label => label.TextContent).ToList().ShouldBe(["Hours of sleep", "Notes"]);
         cut.FindAll("dl dd").Select(value => value.TextContent).ToList().ShouldBe(["Seven", "—"]);
         _adminConsumer.Received(1).GetSubmissionsAsync(Arg.Any<Guid>(), 1, 10, "submittedat", "desc", "en");
+    }
+
+    [Fact]
+    public void AdminSubmissions_UnreadableAnswers_ShowASentenceInsteadOfTheMarker()
+    {
+        var item = new AssessmentSubmissionListItemDto(
+            Guid.NewGuid(), "user-1", "ann@example.com", "Ann", UnreadableAnswers.Marker, UnreadableAnswers.Marker, DateTimeOffset.UtcNow, []);
+        _adminConsumer.GetSubmissionsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(new PagedResult<AssessmentSubmissionListItemDto>([item], 1, 1, 10));
+        var cut = Render<AdminAssessmentSubmissions>(parameters => parameters.Add(page => page.AssessmentId, Guid.NewGuid()));
+
+        cut.Find("td.table-actions button").Click();
+
+        cut.Markup.ShouldNotContain(UnreadableAnswers.Marker);
+        cut.Markup.ShouldContain(AssessmentRes.AnswersUnreadable);
     }
 }

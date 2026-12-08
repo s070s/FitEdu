@@ -244,6 +244,25 @@ public class AssessmentServiceTests
     }
 
     [Fact]
+    public async Task GetAssessment_ChangedSchemaJson_IsNeverServedFromAnOlderCachedEntry()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published(SectionedSchemaJson);
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+        var service = NewService(db);
+        (await service.GetAssessmentAsync(UserId, assessment.Id, "en")).IsSuccess.ShouldBeTrue();
+
+        // The admin saves a new schema; no eviction runs, as when an older read caches after the eviction.
+        assessment.SchemaJson = SectionedSchemaJson.Replace("How rested?", "How well slept?");
+        await db.SaveChangesAsync();
+        var result = await service.GetAssessmentAsync(UserId, assessment.Id, "en");
+
+        result.Value!.SchemaJson.ShouldContain("How well slept?");
+        result.Value.SchemaJson.ShouldNotContain("How rested?");
+    }
+
+    [Fact]
     public async Task GetAssessment_Greek_ResolvesSectionTitlesAndRatingLabels()
     {
         var schema = await ResolvedSchemaAsync("el");
@@ -428,6 +447,15 @@ public class AssessmentServiceTests
         MultiSelectAnswer.TryParse(root.GetProperty("m").GetString()).ShouldBe(["y", "x"]);
         root.GetProperty("t").GetString().ShouldBe("Ναι");   // free text is never translated
         root.GetProperty("r").GetString().ShouldBe("4");
+    }
+
+    [Fact]
+    public async Task Submit_MultiSelectAsOnePlainGreekOption_StoresTheEnglishOptionAsPlainText()
+    {
+        var stored = await StoredAnswersAfterSubmitAsync("""{"m":"ψ"}""");
+
+        using var document = JsonDocument.Parse(stored);
+        document.RootElement.GetProperty("m").GetString().ShouldBe("y");
     }
 
     [Fact]

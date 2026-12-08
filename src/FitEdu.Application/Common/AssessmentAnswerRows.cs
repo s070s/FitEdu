@@ -12,9 +12,6 @@ namespace FitEdu.Application.Common;
 /// </summary>
 public static class AssessmentAnswerRows
 {
-    /// <summary>Joins the ticked options of a multi-select answer.</summary>
-    public const string MultiSelectSeparator = ", ";
-
     // Keeps Greek text readable in the stored answers instead of escaped code points.
     private static readonly JsonSerializerOptions StoreOptions = new()
     {
@@ -84,9 +81,13 @@ public static class AssessmentAnswerRows
         if (AssessmentQuestionKinds.IsSingleChoice(question.Type))
             return InReaderLanguage(question, value, isEl: false);
 
-        var ticked = AssessmentQuestionKinds.IsMultiSelect(question.Type) ? MultiSelectAnswer.TryParse(value) : null;
-        if (ticked is null)
+        if (!AssessmentQuestionKinds.IsMultiSelect(question.Type))
             return value;
+
+        // One plain option text is a valid multi-select answer too (AssessmentAnswerCheck); it keeps the plain format.
+        var ticked = MultiSelectAnswer.TryParse(value);
+        if (ticked is null)
+            return InReaderLanguage(question, value, isEl: false);
 
         var english = ticked.Select(option => InReaderLanguage(question, option, isEl: false)).ToList();
         return english.SequenceEqual(ticked) ? value : MultiSelectAnswer.Serialize(english);
@@ -100,7 +101,7 @@ public static class AssessmentAnswerRows
         if (AssessmentQuestionKinds.IsMultiSelect(question.Type))
         {
             var ticked = MultiSelectAnswer.TryParse(value) ?? [value];
-            return string.Join(MultiSelectSeparator, ticked.Select(option => InReaderLanguage(question, option, isEl)));
+            return string.Join(MultiSelectAnswer.DisplaySeparator, ticked.Select(option => InReaderLanguage(question, option, isEl)));
         }
 
         return value;

@@ -250,6 +250,15 @@ namespace FitEdu.Shared.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to These answers can no longer be read..
+        /// </summary>
+        public static string AnswersUnreadable {
+            get {
+                return ResourceManager.GetString("AnswersUnreadable", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Close.
         /// </summary>
         public static string Close {

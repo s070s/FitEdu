@@ -66,11 +66,15 @@ else
                                     }
                                 </dl>
                             }
+                            else if (UnreadableAnswers.IsMarker(sub.AnswersJson))
+                            {
+                                <p class="mb-0">@AssessmentRes.AnswersUnreadable</p>
+                            }
                             else
                             {
                                 <pre class="mb-0">@sub.AnswersJson</pre>
                             }
-                            @if (!string.IsNullOrEmpty(sub.SummaryJson))
+                            @if (!string.IsNullOrEmpty(sub.SummaryJson) && !UnreadableAnswers.IsMarker(sub.SummaryJson))
                             {
                                 <hr />
                                 <h6>@AdminRes.Summary</h6>

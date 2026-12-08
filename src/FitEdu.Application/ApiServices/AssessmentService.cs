@@ -175,18 +175,12 @@ public partial class AssessmentService(
             .ToListAsync(cancellationToken);
 
     /// Returns cached resolved schema JSON, or computes and caches it on miss.
-    /// Key: (assessmentId, "en"|"el"). Every admin change to the definition evicts both keys
-    /// (AssessmentSchemaCache.Evict); the 30 minute TTL only bounds an entry nothing evicted.
-    private string GetCachedResolvedSchema(Guid assessmentId, string schemaJson, bool isEl)
-    {
-        var cacheKey = AssessmentSchemaCache.Key(assessmentId, isEl);
-
-        return cache.GetOrCreate(cacheKey, entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = AssessmentSchemaCache.Lifetime;
-            return ResolveSchemaJsonByLang(assessmentId, schemaJson, isEl);
-        })!;
-    }
+    /// Key: (assessmentId, "en"|"el", fingerprint of the schema JSON). Every admin change to the definition
+    /// evicts its entries (AssessmentSchemaCache.Evict); the fingerprint keeps an entry written from an old
+    /// schema after an eviction from being served for the changed schema; the 30 minute TTL bounds the rest.
+    private string GetCachedResolvedSchema(Guid assessmentId, string schemaJson, bool isEl) =>
+        AssessmentSchemaCache.GetOrResolve(cache, assessmentId, schemaJson, isEl,
+            () => ResolveSchemaJsonByLang(assessmentId, schemaJson, isEl));
 
     /// <summary>
     /// Resolves dual-language schema JSON to a single-language format for the student view.

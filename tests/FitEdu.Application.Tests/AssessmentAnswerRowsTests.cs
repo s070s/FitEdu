@@ -60,8 +60,8 @@ public class AssessmentAnswerRowsTests
     {
         const string answers = """{"q3":"[\"a, b\",\"γ\"]"}""";
 
-        AssessmentAnswerRows.Build(answers, SectionedSchema, isEl: true).ShouldHaveSingleItem().Value.ShouldBe("α, β, γ");
-        AssessmentAnswerRows.Build(answers, SectionedSchema, isEl: false).ShouldHaveSingleItem().Value.ShouldBe("a, b, c");
+        AssessmentAnswerRows.Build(answers, SectionedSchema, isEl: true).ShouldHaveSingleItem().Value.ShouldBe("α, β · γ");
+        AssessmentAnswerRows.Build(answers, SectionedSchema, isEl: false).ShouldHaveSingleItem().Value.ShouldBe("a, b · c");
     }
 
     [Fact]

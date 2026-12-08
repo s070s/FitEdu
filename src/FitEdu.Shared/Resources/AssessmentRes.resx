@@ -161,6 +161,9 @@
 	<data name="SummaryLabel" xml:space="preserve">
 		<value>Summary:</value>
 	</data>
+	<data name="AnswersUnreadable" xml:space="preserve">
+		<value>These answers can no longer be read.</value>
+	</data>
 	<data name="Close" xml:space="preserve">
 		<value>Close</value>
 	</data>

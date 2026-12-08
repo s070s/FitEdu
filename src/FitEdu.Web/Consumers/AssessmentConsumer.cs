@@ -19,9 +19,6 @@ public class AssessmentConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenPro
            ?? new PagedResult<AssessmentDefinitionDto>([], 0, page, pageSize);
     }
 
-    public Task<AssessmentDefinitionDto?> GetAssessmentAsync(Guid id, string lang = "en")
-        => GetAsync<AssessmentDefinitionDto>($"api/assessments/{id}?lang={lang}");
-
     public Task<ApiLookup<AssessmentDefinitionDto>> LookupAssessmentAsync(Guid id, string lang = "en")
         => GetLookupAsync<AssessmentDefinitionDto>($"api/assessments/{id}?lang={lang}");
 

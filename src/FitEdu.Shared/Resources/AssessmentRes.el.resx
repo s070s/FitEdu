@@ -161,6 +161,9 @@
 	<data name="SummaryLabel" xml:space="preserve">
 		<value>Σύνοψη:</value>
 	</data>
+	<data name="AnswersUnreadable" xml:space="preserve">
+		<value>Αυτές οι απαντήσεις δεν μπορούν πλέον να διαβαστούν.</value>
+	</data>
 	<data name="Close" xml:space="preserve">
 		<value>Κλείσιμο</value>
 	</data>

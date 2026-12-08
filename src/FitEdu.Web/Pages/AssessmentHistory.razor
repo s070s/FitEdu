@@ -111,11 +111,15 @@
                     }
                 </dl>
             }
+            else if (UnreadableAnswers.IsMarker(selectedSubmission.AnswersJson))
+            {
+                <p class="mb-0">@AssessmentRes.AnswersUnreadable</p>
+            }
             else
             {
                 <pre class="mb-0">@selectedSubmission.AnswersJson</pre>
             }
-            @if (!string.IsNullOrEmpty(selectedSubmission.SummaryJson))
+            @if (!string.IsNullOrEmpty(selectedSubmission.SummaryJson) && !UnreadableAnswers.IsMarker(selectedSubmission.SummaryJson))
             {
                 <hr />
                 <h6>@AssessmentRes.SummaryLabel</h6>
