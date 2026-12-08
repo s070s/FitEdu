@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.ApiServices;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
@@ -165,6 +166,64 @@ public class AssessmentServiceTests
 
         result.IsSuccess.ShouldBeTrue();
     }
+
+    // ---- SubmitAssessmentAsync: answer values (P07-7) ---------------------------
+
+    private const string TypedSchemaJson =
+        """{"questions":[{"id":"t","type":"text"},{"id":"r","type":"rating","min":1,"max":5},{"id":"c","type":"choice","options":["Yes","No"],"optionsEl":["Ναι","Όχι"]},{"id":"m","type":"multiselect","options":["x","y"],"optionsEl":["χ","ψ"]}]}""";
+
+    private static async Task<ServiceResult<AssessmentSubmissionDto>> SubmitToTypedAsync(string answersJson, string? summaryJson = null)
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published(TypedSchemaJson);
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        return await NewService(db).SubmitAssessmentAsync(UserId, assessment.Id, new SubmitAssessmentRequest(answersJson, summaryJson));
+    }
+
+    [Theory]
+    [InlineData("""{"t":"free text","r":"3","c":"Yes","m":"[\"x\",\"y\"]"}""")]
+    [InlineData("""{"r":"1"}""")]
+    [InlineData("""{"r":"5"}""")]
+    [InlineData("""{"c":"Ναι","m":"[\"χ\"]"}""")]   // the Greek option text the Greek form shows
+    [InlineData("""{"t":"","r":"","c":"","m":""}""")] // optional questions left blank
+    public async Task Submit_AnswersThatFitTheirQuestions_Succeed(string answersJson) =>
+        (await SubmitToTypedAsync(answersJson)).IsSuccess.ShouldBeTrue();
+
+    [Theory]
+    [InlineData("""{"t":5}""")]                      // not text
+    [InlineData("""{"t":null}""")]
+    [InlineData("""{"t":["a"]}""")]
+    [InlineData("""{"t":{"a":"b"}}""")]
+    [InlineData("""{"t":"a","t":"b"}""")]            // a repeated name
+    [InlineData("""{"r":"0"}""")]                    // under the scale
+    [InlineData("""{"r":"6"}""")]                    // over the scale
+    [InlineData("""{"r":"high"}""")]
+    [InlineData("""{"c":"Maybe"}""")]                // not an option
+    [InlineData("""{"m":"[\"x\",\"z\"]"}""")]        // one ticked option is not an option
+    public async Task Submit_AnswersThatDoNotFitTheirQuestions_ReturnBadRequest(string answersJson) =>
+        (await SubmitToTypedAsync(answersJson)).StatusCode.ShouldBe(400);
+
+    [Fact]
+    public async Task Submit_AnswerLongerThanTheLimit_ReturnsBadRequest()
+    {
+        var tooLong = new string('a', AssessmentAnswerCheck.MaxAnswerLength + 1);
+        var atTheLimit = new string('a', AssessmentAnswerCheck.MaxAnswerLength);
+
+        (await SubmitToTypedAsync($$"""{"t":"{{tooLong}}"}""")).StatusCode.ShouldBe(400);
+        (await SubmitToTypedAsync($$"""{"t":"{{atTheLimit}}"}""")).IsSuccess.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("""{"note":"fine"}""", true)]
+    [InlineData(null, true)]
+    [InlineData("""["not","an","object"]""", false)]
+    [InlineData("\"text\"", false)]
+    [InlineData("not json", false)]
+    [InlineData("", false)]
+    public async Task Submit_SummaryMustBeAJsonObjectOrNothing(string? summaryJson, bool accepted) =>
+        (await SubmitToTypedAsync("""{"t":"a"}""", summaryJson)).IsSuccess.ShouldBe(accepted);
 
     // ---- GetAssessmentAsync: language resolution ------------------------------
 

@@ -109,10 +109,11 @@ public partial class AssessmentService(
         if (userStatus.Tier < assessment.RequiredTier)
             return ServiceResult<AssessmentSubmissionDto>.Forbidden(error: ResourceFormat.Fill(ErrorMessagesRes.AssessmentRequiresTierFormat, TierLabels.Name(assessment.RequiredTier)));
 
-        // DQ-2: reject answers that aren't well-formed JSON, reference a question id that
-        // doesn't exist on this assessment, or leave a required question unanswered — instead of
-        // persisting whatever was posted and only discovering the mismatch when rendering history.
-        if (!AnswersMatchSchema(request.AnswersJson, assessment.SchemaJson))
+        // DQ-2 / P07-7: reject answers that aren't well-formed, reference a question id that doesn't exist on
+        // this assessment, don't fit their question (rating scale, options) or leave a required question
+        // unanswered — instead of persisting whatever was posted and only finding out when rendering history.
+        if (!AssessmentAnswerCheck.Matches(request.AnswersJson, assessment.SchemaJson) ||
+            !AssessmentAnswerCheck.IsObjectOrNull(request.SummaryJson))
             return ServiceResult<AssessmentSubmissionDto>.BadRequest(error: ErrorMessagesRes.AssessmentAnswersInvalid);
 
         var submission = new AssessmentSubmission
@@ -308,73 +309,6 @@ public partial class AssessmentService(
         source.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
-
-
-    /// <summary>
-    /// DQ-2: structural validation only — confirms <paramref name="answersJson"/> is a JSON
-    /// object whose keys are all real question ids on this assessment and that every
-    /// <c>required</c> question has a non-blank answer. Does not check answer value/type against
-    /// the question's declared type or options — those can legitimately differ between the En/El
-    /// option sets a submission may have been rendered against, so per-value checks are left to
-    /// client-side validation (AssessmentForm.razor.cs) to avoid false-rejecting a valid Greek
-    /// (or English) submission.
-    /// </summary>
-    private static bool AnswersMatchSchema(string answersJson, string schemaJson)
-    {
-        JsonElement answersRoot;
-        try
-        {
-            using var answersDoc = JsonDocument.Parse(answersJson);
-            if (answersDoc.RootElement.ValueKind != JsonValueKind.Object)
-                return false;
-            answersRoot = answersDoc.RootElement.Clone();
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
-
-        // Extracted as plain strings (not JsonElements) while schemaDoc is still alive — a
-        // JsonElement from CollectQuestions would become invalid once schemaDoc is disposed.
-        var questionIds = new HashSet<string>();
-        var requiredIds = new HashSet<string>();
-        try
-        {
-            using var schemaDoc = JsonDocument.Parse(schemaJson);
-            foreach (var q in AssessmentSchemaQuestions.CollectQuestions(schemaDoc.RootElement))
-            {
-                if (!q.TryGetProperty("id", out var idProp) || idProp.ValueKind != JsonValueKind.String)
-                    continue;
-                var qid = idProp.GetString()!;
-                questionIds.Add(qid);
-                if (q.TryGetProperty("required", out var reqProp) && reqProp.ValueKind == JsonValueKind.True)
-                    requiredIds.Add(qid);
-            }
-        }
-        catch (JsonException)
-        {
-            // A corrupt stored schema (DQ-4) can't be validated against — don't compound the
-            // failure by also rejecting every submission for it.
-            return true;
-        }
-
-        foreach (var answer in answersRoot.EnumerateObject())
-        {
-            if (!questionIds.Contains(answer.Name))
-                return false;
-        }
-
-        foreach (var requiredId in requiredIds)
-        {
-            // A multi-select answer is a JSON array of options; an empty one is no answer.
-            if (!answersRoot.TryGetProperty(requiredId, out var value) ||
-                value.ValueKind != JsonValueKind.String ||
-                MultiSelectAnswer.IsBlank(value.GetString()))
-                return false;
-        }
-
-        return true;
-    }
 
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to resolve schema JSON by language for assessment {AssessmentId}; returning original.")]

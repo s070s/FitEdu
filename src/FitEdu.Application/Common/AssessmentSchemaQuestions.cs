@@ -74,22 +74,28 @@ public static class AssessmentSchemaQuestions
     }
 
     /// <summary>The questions of a schema in order; empty for a schema that is not valid JSON or not an object.</summary>
-    public static IReadOnlyList<AssessmentQuestion> Read(string? schemaJson)
+    public static IReadOnlyList<AssessmentQuestion> Read(string? schemaJson) =>
+        TryRead(schemaJson, out var questions) ? questions : [];
+
+    /// <summary>Like <see cref="Read"/>, but false for a schema that is not valid JSON or not an object.</summary>
+    public static bool TryRead(string? schemaJson, out IReadOnlyList<AssessmentQuestion> questions)
     {
+        questions = [];
         if (string.IsNullOrWhiteSpace(schemaJson))
-            return [];
+            return false;
 
         try
         {
             using var document = JsonDocument.Parse(schemaJson);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
-                return [];
+                return false;
 
-            return CollectQuestions(document.RootElement).Select(ReadQuestion).ToList();
+            questions = CollectQuestions(document.RootElement).Select(ReadQuestion).ToList();
+            return true;
         }
         catch (JsonException)
         {
-            return [];
+            return false;
         }
     }
 
