@@ -18,11 +18,11 @@ public class AdminAssessmentConsumer(HttpClient http, FitEdu.Web.Services.ApiTok
     public Task<AdminAssessmentDefinitionDto?> GetAssessmentAsync(Guid id)
         => GetAsync<AdminAssessmentDefinitionDto>($"api/admin/assessments/{id}");
 
-    public Task<AdminAssessmentDefinitionDto?> CreateAssessmentAsync(SaveAssessmentDefinitionRequest request)
-        => PostJsonAsync<SaveAssessmentDefinitionRequest, AdminAssessmentDefinitionDto>("api/admin/assessments", request);
+    public Task<ApiSaveResult<AdminAssessmentDefinitionDto>> CreateAssessmentAsync(SaveAssessmentDefinitionRequest request)
+        => PostJsonSavedAsync<SaveAssessmentDefinitionRequest, AdminAssessmentDefinitionDto>("api/admin/assessments", request);
 
-    public Task<AdminAssessmentDefinitionDto?> UpdateAssessmentAsync(Guid id, SaveAssessmentDefinitionRequest request)
-        => PutJsonAsync<SaveAssessmentDefinitionRequest, AdminAssessmentDefinitionDto>($"api/admin/assessments/{id}", request);
+    public Task<ApiSaveResult<AdminAssessmentDefinitionDto>> UpdateAssessmentAsync(Guid id, SaveAssessmentDefinitionRequest request)
+        => PutJsonSavedAsync<SaveAssessmentDefinitionRequest, AdminAssessmentDefinitionDto>($"api/admin/assessments/{id}", request);
 
     public Task<bool> DeleteAssessmentAsync(Guid id)
         => DeleteAsync($"api/admin/assessments/{id}");

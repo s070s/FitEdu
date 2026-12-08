@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using FitEdu.Shared.Resources;
 using FitEdu.Shared.Resources.Messages;
 using FitEdu.Web.Consumers;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 
 namespace FitEdu.Web.Pages;
@@ -149,6 +150,18 @@ public partial class AdminAssessments : IAsyncDisposable
     private void DeleteAssessment(Guid id)
     {
         _pendingDeleteId = id;
+    }
+
+    // P07-13: the delete takes the assessment's submissions with it, so the dialog says how many.
+    private string DeleteConfirmMessage
+    {
+        get
+        {
+            var submissionCount = _pagedResult?.Items.FirstOrDefault(item => item.Id == _pendingDeleteId)?.SubmissionCount ?? 0;
+            return submissionCount == 0
+                ? AdminRes.ConfirmDeleteAssessment
+                : ResourceFormat.Count(submissionCount, AdminRes.ConfirmDeleteAssessmentWithSubmissionsOne, AdminRes.ConfirmDeleteAssessmentWithSubmissionsFormat);
+        }
     }
 
     private async Task ExecuteDeleteAsync()

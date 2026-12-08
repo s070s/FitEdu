@@ -192,6 +192,9 @@
   <data name="AssessmentRequiresTierFormat" xml:space="preserve">
     <value>Αυτή η αξιολόγηση χρειάζεται το πλάνο {0} ή ανώτερο.</value>
   </data>
+  <data name="AssessmentKeyExistsFormat" xml:space="preserve">
+    <value>Υπάρχει ήδη αξιολόγηση με το κλειδί «{0}». Διάλεξε διαφορετικό κλειδί.</value>
+  </data>
   <data name="AssessmentSchemaShapeInvalid" xml:space="preserve">
     <value>Η αξιολόγηση χρειάζεται σχήμα JSON με λίστα ερωτήσεων ή λίστα ενοτήτων.</value>
   </data>

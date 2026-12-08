@@ -19,3 +19,9 @@ public sealed record ApiActionResult(bool Succeeded, HttpStatusCode? StatusCode 
     /// <summary>The API answered with an error status.</summary>
     public static ApiActionResult Refused(HttpStatusCode statusCode, string? detail = null) => new(false, statusCode, detail);
 }
+
+/// <summary>
+/// The outcome of a save call that answers with the saved item: the <see cref="Outcome"/> (as for any write call)
+/// and, when it succeeded, the <see cref="Saved"/> item the API returned.
+/// </summary>
+public sealed record ApiSaveResult<T>(ApiActionResult Outcome, T? Saved = null) where T : class;

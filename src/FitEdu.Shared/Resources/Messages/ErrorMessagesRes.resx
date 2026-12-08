@@ -192,6 +192,9 @@
   <data name="AssessmentRequiresTierFormat" xml:space="preserve">
     <value>This self-assessment needs the {0} plan or higher.</value>
   </data>
+  <data name="AssessmentKeyExistsFormat" xml:space="preserve">
+    <value>A self-assessment with the key "{0}" already exists. Choose a different key.</value>
+  </data>
   <data name="AssessmentSchemaShapeInvalid" xml:space="preserve">
     <value>The assessment needs a JSON schema with a list of questions or a list of sections.</value>
   </data>

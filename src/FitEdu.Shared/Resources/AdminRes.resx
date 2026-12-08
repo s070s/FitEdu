@@ -587,6 +587,12 @@
 	<data name="ConfirmDeleteAssessment" xml:space="preserve">
 		<value>Are you sure you want to delete this self-assessment?</value>
 	</data>
+	<data name="ConfirmDeleteAssessmentWithSubmissionsOne" xml:space="preserve">
+		<value>Are you sure you want to delete this self-assessment? Its 1 submission will be deleted for good.</value>
+	</data>
+	<data name="ConfirmDeleteAssessmentWithSubmissionsFormat" xml:space="preserve">
+		<value>Are you sure you want to delete this self-assessment? Its {0} submissions will be deleted for good.</value>
+	</data>
 	<data name="ConfirmDeleteLesson" xml:space="preserve">
 		<value>Delete this lesson?</value>
 	</data>

@@ -94,7 +94,7 @@ else
 
 <ConfirmModal IsVisible="@(_pendingDeleteId.HasValue)"
               Title="@AdminRes.ConfirmTitle"
-              Message="@AdminRes.ConfirmDeleteAssessment"
+              Message="@DeleteConfirmMessage"
               ConfirmLabel="@AdminRes.Delete"
               CancelLabel="@AdminRes.Cancel"
               OnConfirm="ExecuteDeleteAsync"

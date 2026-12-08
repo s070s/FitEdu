@@ -1,3 +1,4 @@
+using System.Net;
 using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -71,8 +72,7 @@ public class AssessmentFormTests : BunitContext
     public void Multiselect_OptionWithComma_IsAddedAndRemovedWhole()
     {
         var schema = """{"questions":[{"id":"q1","type":"multiselect","label":"x","options":["Walks, hikes","Yoga"],"required":true}]}""";
-        _assessmentConsumer.SubmitAssessmentAsync(_assessmentId, Arg.Any<SubmitAssessmentRequest>())
-            .Returns(new AssessmentSubmissionDto(Guid.NewGuid(), _assessmentId, "Readiness Check", "{}", null, DateTimeOffset.UtcNow));
+        _assessmentConsumer.SubmitAssessmentAsync(_assessmentId, Arg.Any<SubmitAssessmentRequest>()).Returns(ApiActionResult.Success);
         var cut = RenderWithSchema(schema);
 
         cut.FindAll("input[type=checkbox]")[0].Change(true);
@@ -88,8 +88,7 @@ public class AssessmentFormTests : BunitContext
     public void Multiselect_OptionsWithCommas_AreStoredAsAJsonArray()
     {
         var schema = """{"questions":[{"id":"q1","type":"multiselect","label":"x","options":["Chest pain, pressure or discomfort","Dizziness"],"required":true}]}""";
-        _assessmentConsumer.SubmitAssessmentAsync(_assessmentId, Arg.Any<SubmitAssessmentRequest>())
-            .Returns(new AssessmentSubmissionDto(Guid.NewGuid(), _assessmentId, "Readiness Check", "{}", null, DateTimeOffset.UtcNow));
+        _assessmentConsumer.SubmitAssessmentAsync(_assessmentId, Arg.Any<SubmitAssessmentRequest>()).Returns(ApiActionResult.Success);
         var cut = RenderWithSchema(schema);
 
         cut.FindAll("input[type=checkbox]")[0].Change(true);
@@ -181,6 +180,56 @@ public class AssessmentFormTests : BunitContext
 
         cut.Find("[role=alert]").TextContent.ShouldNotBeNullOrWhiteSpace();
         _assessmentConsumer.DidNotReceive().SubmitAssessmentAsync(Arg.Any<Guid>(), Arg.Any<SubmitAssessmentRequest>());
+    }
+
+    private const string TextSchema = """{"questions":[{"id":"q1","type":"text","label":"x","required":true}]}""";
+
+    private IRenderedComponent<AssessmentForm> SubmitTextAnswer(ApiActionResult outcome)
+    {
+        _assessmentConsumer.SubmitAssessmentAsync(_assessmentId, Arg.Any<SubmitAssessmentRequest>()).Returns(outcome);
+        var cut = RenderWithSchema(TextSchema);
+        cut.Find("input[type=text]").Input("my answer");
+        cut.Find("form").Submit();
+        return cut;
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "The answers do not match the questions.")]
+    [InlineData(HttpStatusCode.Forbidden, "This self-assessment needs the Pro plan or higher.")]
+    [InlineData(HttpStatusCode.NotFound, "Self-assessment not found or not published.")]
+    public void Submit_Refused_ShowsTheReasonTheApiGave(HttpStatusCode status, string reason)
+    {
+        var cut = SubmitTextAnswer(ApiActionResult.Refused(status, reason));
+
+        cut.Find("p.assessment-form__error").TextContent.Trim().ShouldBe(reason);
+        cut.FindAll(".assessment-done").ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "An internal detail.")]
+    [InlineData(HttpStatusCode.BadRequest, null)]
+    public void Submit_RefusedWithoutAShowableReason_ShowsTheGenericText(HttpStatusCode status, string? detail)
+    {
+        var cut = SubmitTextAnswer(ApiActionResult.Refused(status, detail));
+
+        cut.Find("p.assessment-form__error").TextContent.Trim().ShouldBe(AssessmentRes.SubmitFailed);
+    }
+
+    [Fact]
+    public void Submit_Accepted_ShowsTheDoneMessage()
+    {
+        var cut = SubmitTextAnswer(ApiActionResult.Success);
+
+        cut.Find(".assessment-done__title").TextContent.ShouldBe(AssessmentRes.SubmittedTitle);
+        cut.FindAll("p.assessment-form__error").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Submit_ApiUnreachable_ShowsTheGenericText()
+    {
+        var cut = SubmitTextAnswer(ApiActionResult.Unreachable);
+
+        cut.Find("p.assessment-form__error").TextContent.Trim().ShouldBe(AssessmentRes.SubmitFailed);
     }
 
     [Fact]

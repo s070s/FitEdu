@@ -123,7 +123,7 @@ public class AdminAssessmentsController : ControllerBase
         if (await _db.AssessmentDefinitions.AnyAsync(a => a.Key == request.Key))
         {
             // API-3: 409, not 400 — this is "retry with a different key", not "fix your input shape".
-            return Conflict($"Assessment with key '{request.Key}' already exists");
+            return KeyExistsProblem(request.Key);
         }
 
         // DQ-4 / P07-8: reject a schema a student could not answer here instead of failing later at
@@ -154,7 +154,18 @@ public class AdminAssessmentsController : ControllerBase
 
         // Add and persist the new entity
         _db.AssessmentDefinitions.Add(assessment);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // P07-14: another admin took the key between the check above and this save (unique index).
+            if (!await IsKeyTakenAsync(request.Key, assessment.Id))
+                throw;
+
+            return KeyExistsProblem(request.Key);
+        }
 
         var categoryNameEn = await GetCategoryNameEnAsync(categoryId);
 
@@ -184,7 +195,7 @@ public class AdminAssessmentsController : ControllerBase
         if (await _db.AssessmentDefinitions.AnyAsync(a => a.Key == request.Key && a.Id != id))
         {
             // API-3: 409, not 400 — this is "retry with a different key", not "fix your input shape".
-            return Conflict($"Assessment with key '{request.Key}' already exists");
+            return KeyExistsProblem(request.Key);
         }
 
         // DQ-4 / P07-8: reject a schema a student could not answer here instead of failing later at
@@ -196,6 +207,11 @@ public class AdminAssessmentsController : ControllerBase
         }
 
         var categoryId = await AdminCategoryService.ResolveCategoryAsync(_db, request.CategoryId, request.NewCategoryName);
+
+        // P07-14: the version the editor loaded replaces the one read just now, so an edit made on an
+        // older copy matches no row and answers 409 below.
+        if (request.RowVersion is not null)
+            _db.Entry(assessment).Property(a => a.RowVersion).OriginalValue = request.RowVersion;
 
         // Apply updates and metadata (updated time and user)
         assessment.Key = request.Key;
@@ -219,6 +235,14 @@ public class AdminAssessmentsController : ControllerBase
         {
             return Problem(detail: ErrorMessagesRes.ModifiedConcurrently, statusCode: StatusCodes.Status409Conflict);
         }
+        catch (DbUpdateException)
+        {
+            // P07-14: another admin took the key between the check above and this save (unique index).
+            if (!await IsKeyTakenAsync(request.Key, id))
+                throw;
+
+            return KeyExistsProblem(request.Key);
+        }
 
         AssessmentSchemaCache.Evict(_cache, id);
 
@@ -227,6 +251,13 @@ public class AdminAssessmentsController : ControllerBase
         // Map updated entity to DTO and return 200 OK
         return Ok(assessment.ToAdminDto(categoryNameEn));
     }
+
+    // API-3: 409, not 400 — the answer is "retry with a different key", in the admin's language.
+    private ObjectResult KeyExistsProblem(string key) =>
+        Problem(detail: ResourceFormat.Fill(ErrorMessagesRes.AssessmentKeyExistsFormat, key), statusCode: StatusCodes.Status409Conflict);
+
+    private Task<bool> IsKeyTakenAsync(string key, Guid exceptId) =>
+        _db.AssessmentDefinitions.AsNoTracking().AnyAsync(a => a.Key == key && a.Id != exceptId);
 
     private async Task<string?> GetCategoryNameEnAsync(Guid? categoryId)
     {
@@ -297,9 +328,7 @@ public class AdminAssessmentsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> DeleteAssessment(Guid id)
     {
-        var assessment = await _db.AssessmentDefinitions
-            .Include(a => a.Submissions)
-            .FirstOrDefaultAsync(a => a.Id == id);
+        var assessment = await _db.AssessmentDefinitions.FirstOrDefaultAsync(a => a.Id == id);
 
         if (assessment == null)
         {
@@ -307,8 +336,22 @@ public class AdminAssessmentsController : ControllerBase
         }
 
         // Submissions reference their definition with Restrict (they hold users' answers, so the database never
-        // drops them silently): the delete removes them explicitly, and loading them decrypts their answers.
-        _db.AssessmentSubmissions.RemoveRange(assessment.Submissions);
+        // drops them silently): the delete removes them explicitly. P07-13: only their ids are read, and each is
+        // removed as an id-only stub, so no answer is loaded or decrypted (an unreadable one cannot block the delete).
+        // The placeholders fill the required properties; a delete writes only the key. One SaveChanges deletes
+        // the submissions and the definition together (ExecuteDelete is avoided here, as in RefreshTokenPurgeService).
+        var submissionIds = await _db.AssessmentSubmissions
+            .Where(s => s.AssessmentDefinitionId == id)
+            .Select(s => s.Id)
+            .ToListAsync();
+        var submissionStubs = submissionIds.Select(submissionId => new AssessmentSubmission
+        {
+            Id = submissionId,
+            AssessmentDefinitionId = id,
+            UserId = string.Empty,
+            AnswersJson = string.Empty
+        });
+        _db.AssessmentSubmissions.RemoveRange(submissionStubs);
         _db.AssessmentDefinitions.Remove(assessment);
         await _db.SaveChangesAsync();
         AssessmentSchemaCache.Evict(_cache, id);

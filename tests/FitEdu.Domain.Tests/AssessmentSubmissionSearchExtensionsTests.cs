@@ -69,8 +69,8 @@ public class AssessmentSubmissionSearchExtensionsTests
     }
 
     [Theory]
-    [InlineData("user", "asc", "3,1,2")]  // LastName then FirstName: (Adams,Ann), (Adams,Zoe), (Brown,Ann)
-    [InlineData("user", "desc", "2,1,3")]
+    [InlineData("user", "asc", "3,2,1")]  // shown name (no display name: first then last): Ann Adams, Ann Brown, Zoe Adams
+    [InlineData("user", "desc", "1,2,3")]
     [InlineData("email", "asc", "1,2,3")]
     [InlineData("email", "desc", "3,2,1")]
     [InlineData("title", "asc", "2,1,3")]
@@ -89,6 +89,28 @@ public class AssessmentSubmissionSearchExtensionsTests
             .ApplySort(sortBy, sortDir)
             .Select(s => s.Id)
             .ToListAsync();
+
+        string.Join(",", ids.Select(id => id.ToString("N").TrimStart('0'))).ShouldBe(expectedCsv);
+    }
+
+    [Theory]
+    [InlineData("asc", "2,3,1")]  // shown names: "Ann Brown", "Bob", "Mia"
+    [InlineData("desc", "1,3,2")]
+    public async Task ApplySort_User_OrdersByTheDisplayNameElseFirstAndLastName(string sortDir, string expectedCsv)
+    {
+        // P07-16: the admin page shows DisplayName, else "First Last"; the old sort by LastName put "Bob" (Adams) first.
+        await using var db = DbContextFactory.CreateInMemory();
+        var mia = User("a-user", "Zoe", "Adams");
+        mia.DisplayName = "Mia";
+        var annBrown = User("b-user", "Ann", "Brown");
+        var bob = User("c-user", "Cid", "Adams");
+        bob.DisplayName = "Bob";
+        var definition = Definition("Mindset");
+        db.AssessmentSubmissions.AddRange(
+            Submission(1, mia, definition, 2020), Submission(2, annBrown, definition, 2021), Submission(3, bob, definition, 2022));
+        await db.SaveChangesAsync();
+
+        var ids = await db.AssessmentSubmissions.ApplySort("user", sortDir).Select(s => s.Id).ToListAsync();
 
         string.Join(",", ids.Select(id => id.ToString("N").TrimStart('0'))).ShouldBe(expectedCsv);
     }

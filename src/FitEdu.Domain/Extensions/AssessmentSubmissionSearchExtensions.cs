@@ -11,6 +11,7 @@ public static class AssessmentSubmissionSearchExtensions
     /// Same pattern as <see cref="UserSearchExtensions"/>: a switch expression keeps
     /// EF Core SQL translation intact, and every branch ends with a stable
     /// .ThenBy(Id) tie-breaker so ordering is deterministic across pages.
+    /// The "user" sort orders by the name the admin page shows: the display name, else first name then last name.
     /// Unknown keys fall through to the pre-sorting default: SubmittedAt descending.
     /// With <paramref name="isEl"/> the "title" and "category" sorts order by the Greek name (English where none),
     /// the text the Greek history list shows.
@@ -20,8 +21,8 @@ public static class AssessmentSubmissionSearchExtensions
     {
         var ordered = (sortBy?.ToLowerInvariant(), sortDir?.ToLowerInvariant()) switch
         {
-            ("user", "desc") => query.OrderByDescending(s => s.User.LastName).ThenByDescending(s => s.User.FirstName),
-            ("user", _) => query.OrderBy(s => s.User.LastName).ThenBy(s => s.User.FirstName),
+            ("user", "desc") => query.OrderByDescending(s => s.User.DisplayName ?? (s.User.FirstName + " " + s.User.LastName)),
+            ("user", _) => query.OrderBy(s => s.User.DisplayName ?? (s.User.FirstName + " " + s.User.LastName)),
             ("email", "desc") => query.OrderByDescending(s => s.User.Email),
             ("email", _) => query.OrderBy(s => s.User.Email),
             ("title", "desc") when isEl => query.OrderByDescending(s => s.AssessmentDefinition.TitleEl ?? s.AssessmentDefinition.TitleEn),

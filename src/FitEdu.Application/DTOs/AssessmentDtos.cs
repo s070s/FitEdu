@@ -24,7 +24,8 @@ public record AssessmentDefinitionDto(
 /// <summary>
 /// DTO for creating or updating an assessment definition. When <paramref name="NewCategoryName"/> is
 /// non-blank it wins over <paramref name="CategoryId"/> and a category is get-or-created by
-/// case-insensitive name match.
+/// case-insensitive name match. <paramref name="RowVersion"/> is the version the editor loaded; an update
+/// that sends it is refused with 409 when another admin saved the assessment since.
 /// </summary>
 public record SaveAssessmentDefinitionRequest(
     [Required, MaxLength(100)] string Key,
@@ -39,7 +40,8 @@ public record SaveAssessmentDefinitionRequest(
     [Required, MaxLength(100_000)] string SchemaJson,
     Guid? CategoryId = null,
     [MaxLength(100)] string? NewCategoryName = null,
-    [EnumDataType(typeof(SubscriptionTier))] SubscriptionTier RequiredTier = SubscriptionTier.Free
+    [EnumDataType(typeof(SubscriptionTier))] SubscriptionTier RequiredTier = SubscriptionTier.Free,
+    byte[]? RowVersion = null
 );
 
 /// <summary>
@@ -59,7 +61,8 @@ public record AdminAssessmentDefinitionDto(
     DateTimeOffset? PublishedAt,
     Guid? CategoryId = null,
     string? CategoryNameEn = null,
-    SubscriptionTier RequiredTier = SubscriptionTier.Free
+    SubscriptionTier RequiredTier = SubscriptionTier.Free,
+    byte[]? RowVersion = null
 );
 
 /// <summary>

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using FitEdu.Web.Consumers;
@@ -278,16 +279,16 @@ public partial class AssessmentForm
             var answersJson = JsonSerializer.Serialize(answers);
             var request = new SubmitAssessmentRequest(answersJson, null);
 
-            var submission = await AssessmentConsumer.SubmitAssessmentAsync(AssessmentId, request);
+            var outcome = await AssessmentConsumer.SubmitAssessmentAsync(AssessmentId, request);
 
-            if (submission is not null)
+            if (outcome.Succeeded)
             {
                 submitted = true;
             }
             else
             {
-                LogSubmissionReturnedNull(_logger, AssessmentId);
-                _submitError = AssessmentRes.SubmitFailed;
+                LogSubmissionRefused(_logger, AssessmentId, outcome.StatusCode);
+                _submitError = SubmitRefusalMessage(outcome);
             }
         }
         catch (Exception ex)
@@ -300,6 +301,14 @@ public partial class AssessmentForm
             isSubmitting = false;
         }
     }
+
+    // A 400 (the answers do not fit the questions), a 403 (the plan does not include this self-check) or a
+    // 404 (it is not published) carries the server's own reason; any other failure has none to show.
+    private static string SubmitRefusalMessage(ApiActionResult outcome) =>
+        outcome.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.NotFound
+            && !string.IsNullOrWhiteSpace(outcome.Detail)
+            ? outcome.Detail
+            : AssessmentRes.SubmitFailed;
 
     private void ViewHistory()
     {
@@ -368,8 +377,8 @@ public partial class AssessmentForm
     [LoggerMessage(Level = LogLevel.Error, Message = "Error loading assessment {AssessmentId}.")]
     private static partial void LogAssessmentLoadFailed(ILogger logger, Exception exception, Guid assessmentId);
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Assessment submission {AssessmentId} returned null.")]
-    private static partial void LogSubmissionReturnedNull(ILogger logger, Guid assessmentId);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Assessment submission {AssessmentId} was not accepted (status {StatusCode}).")]
+    private static partial void LogSubmissionRefused(ILogger logger, Guid assessmentId, HttpStatusCode? statusCode);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Error submitting assessment {AssessmentId}.")]
     private static partial void LogSubmissionFailed(ILogger logger, Exception exception, Guid assessmentId);

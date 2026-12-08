@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
 using Ganss.Xss;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -88,5 +91,39 @@ public sealed class AdminDeleteCascadeTests : IDisposable
 
         (await _db.AssessmentDefinitions.CountAsync()).ShouldBe(0);
         (await _db.AssessmentSubmissions.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task DeleteAssessment_NeverReadsTheAnswers_SoAnUnreadableSubmissionIsRemovedUnopened()
+    {
+        // P07-13: the answers are encrypted at rest and decrypted on load. This key ring can write but cannot read
+        // (a lost key), and the test checks that the delete never asks it to.
+        var protector = Substitute.For<IDataProtector>();
+        protector.Protect(Arg.Any<byte[]>()).Returns(call => call.Arg<byte[]>());
+        protector.Unprotect(Arg.Any<byte[]>()).Returns(_ => throw new CryptographicException("The key is lost."));
+        var provider = Substitute.For<IDataProtectionProvider>();
+        provider.CreateProtector(Arg.Any<string>()).Returns(protector);
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(connection).Options, dataProtectionProvider: provider);
+        db.Database.EnsureCreated();
+        var assessment = new AssessmentDefinition { Id = Guid.NewGuid(), Key = "k", TitleEn = "T", SchemaJson = "{}" };
+        var otherAssessment = new AssessmentDefinition { Id = Guid.NewGuid(), Key = "other", TitleEn = "Other", SchemaJson = "{}" };
+        db.Users.Add(new ApplicationUser { Id = "u1", UserName = "u@x.com", Email = "u@x.com", FirstName = "A", LastName = "B" });
+        db.AssessmentDefinitions.AddRange(assessment, otherAssessment);
+        db.AssessmentSubmissions.AddRange(
+            new AssessmentSubmission { Id = Guid.NewGuid(), AssessmentDefinitionId = assessment.Id, UserId = "u1", AnswersJson = """{"q1":"a"}""" },
+            new AssessmentSubmission { Id = Guid.NewGuid(), AssessmentDefinitionId = assessment.Id, UserId = "u1", AnswersJson = """{"q1":"b"}""", SummaryJson = "{}" },
+            new AssessmentSubmission { Id = Guid.NewGuid(), AssessmentDefinitionId = otherAssessment.Id, UserId = "u1", AnswersJson = """{"q1":"c"}""" });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var controller = new AdminAssessmentsController(db, new HtmlSanitizer(), new MemoryCache(new MemoryCacheOptions()));
+
+        (await controller.DeleteAssessment(assessment.Id)).ShouldBeOfType<NoContentResult>();
+
+        (await db.AssessmentDefinitions.Select(a => a.Id).ToListAsync()).ShouldBe([otherAssessment.Id]);
+        (await db.AssessmentSubmissions.CountAsync()).ShouldBe(1);
+        protector.DidNotReceive().Unprotect(Arg.Any<byte[]>());
     }
 }

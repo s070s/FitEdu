@@ -9,9 +9,11 @@ namespace FitEdu.Infrastructure.Data;
 /// <summary>
 /// EF Core value converter that transparently encrypts a string column at rest using ASP.NET
 /// Core Data Protection (COMP-2). Applied to the special-category assessment answer/summary
-/// columns so their plaintext never touches the database file, an unfiltered backup, or an
-/// admin's raw table view — only the application, holding the DataProtection key ring, can read
-/// them.
+/// columns so their plaintext never touches the database file or an admin's raw table view — only
+/// the application, holding the DataProtection key ring, can read them. The key ring lives in the same
+/// database, so a backup of it is only as unreadable as the ring's own protection (a configured
+/// certificate, else DPAPI on Windows; see <c>DataProtectionKeyProtection</c>): on Linux without a
+/// certificate the keys are stored unencrypted and a backup holds both the answers and their key.
 ///
 /// The ciphertext is non-deterministic (a fresh IV per write), so a converted column must never
 /// be filtered, ordered, or indexed on. That holds here: the only reads are whole-value

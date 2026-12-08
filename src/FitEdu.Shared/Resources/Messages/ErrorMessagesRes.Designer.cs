@@ -286,6 +286,15 @@ namespace FitEdu.Shared.Resources.Messages {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to A self-assessment with the key "{0}" already exists. Choose a different key..
+        /// </summary>
+        public static string AssessmentKeyExistsFormat {
+            get {
+                return ResourceManager.GetString("AssessmentKeyExistsFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to The assessment needs a JSON schema with a list of questions or a list of sections..
         /// </summary>
         public static string AssessmentSchemaShapeInvalid {

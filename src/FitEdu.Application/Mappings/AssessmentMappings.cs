@@ -35,7 +35,7 @@ public static class AssessmentMappings
     /// call sites resolve it differently (navigation vs a separate lookup after save).</summary>
     public static AdminAssessmentDefinitionDto ToAdminDto(this AssessmentDefinition a, string? categoryNameEn) =>
         new(a.Id, a.Key, a.TitleEn, a.TitleEl, a.DescriptionEn, a.DescriptionEl, a.SchemaJson,
-            a.IsPublished, a.CreatedAt, a.UpdatedAt, a.PublishedAt, a.CategoryId, categoryNameEn, a.RequiredTier);
+            a.IsPublished, a.CreatedAt, a.UpdatedAt, a.PublishedAt, a.CategoryId, categoryNameEn, a.RequiredTier, a.RowVersion);
 
     /// <summary>
     /// A submission DTO with the schema its answer rows are built from. The rows are built in memory

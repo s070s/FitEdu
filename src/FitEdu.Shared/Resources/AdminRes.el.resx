@@ -606,6 +606,12 @@
   <data name="ConfirmDeleteAssessment" xml:space="preserve">
     <value>Σίγουρα θέλεις να διαγράψεις αυτή την αξιολόγηση;</value>
   </data>
+  <data name="ConfirmDeleteAssessmentWithSubmissionsOne" xml:space="preserve">
+    <value>Σίγουρα θέλεις να διαγράψεις αυτή την αξιολόγηση; Θα διαγραφεί οριστικά και η 1 υποβολή της.</value>
+  </data>
+  <data name="ConfirmDeleteAssessmentWithSubmissionsFormat" xml:space="preserve">
+    <value>Σίγουρα θέλεις να διαγράψεις αυτή την αξιολόγηση; Θα διαγραφούν οριστικά και οι {0} υποβολές της.</value>
+  </data>
   <data name="ConfirmDeleteLesson" xml:space="preserve">
     <value>Διαγραφή αυτού του μαθήματος;</value>
   </data>

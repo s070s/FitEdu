@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.Components;
 using FitEdu.Shared.Resources;
 using FitEdu.Shared.Resources.Messages;
@@ -21,6 +22,7 @@ public partial class AdminAssessmentEdit
     [Inject] private IAdminAssessmentConsumer AssessmentConsumer { get; set; } = default!;
     [Inject] private IAdminCategoryConsumer CategoryConsumer { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private ILogger<AdminAssessmentEdit> _logger { get; set; } = default!;
 
     private bool IsNew => AssessmentId == Guid.Empty;
     private bool loading = true;
@@ -39,6 +41,10 @@ public partial class AdminAssessmentEdit
     private QuillEditor? descriptionEditorEn;
     private QuillEditor? descriptionEditorEl;
     private SubscriptionTier assessmentRequiredTier = SubscriptionTier.Free;
+
+    // The version the editor loaded (and, after a save, the saved one): sent back so a save over another
+    // admin's newer edit is refused with 409 instead of overwriting it.
+    private byte[]? rowVersion;
     private EditableAssessmentSchema schema = new();
     private HashSet<string> _expandedQuestions = new();
 
@@ -71,8 +77,9 @@ public partial class AdminAssessmentEdit
         {
             categories = await CategoryConsumer.GetAllCategoriesAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            LogCategoriesLoadFailed(_logger, ex);
             categories = [];
         }
     }
@@ -90,14 +97,16 @@ public partial class AdminAssessmentEdit
                 assessmentDescriptionEn = assessment.DescriptionEn;
                 assessmentDescriptionEl = assessment.DescriptionEl;
                 assessmentRequiredTier = assessment.RequiredTier;
+                rowVersion = assessment.RowVersion;
                 assessmentCategoryId = assessment.CategoryId;
                 creatingNewCategory = false;
                 newCategoryName = null;
                 schema = AssessmentSchemaMapper.Parse(assessment.SchemaJson);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogAssessmentLoadFailed(_logger, ex, AssessmentId);
             message = ErrorMessagesRes.UnexpectedErrorTryAgain;
         }
     }
@@ -230,25 +239,26 @@ public partial class AdminAssessmentEdit
                 schemaJson,
                 categoryIdArg,
                 newCategoryNameArg,
-                assessmentRequiredTier
+                assessmentRequiredTier,
+                rowVersion
             );
 
-            AdminAssessmentDefinitionDto? result;
-            if (IsNew)
-                result = await AssessmentConsumer.CreateAssessmentAsync(request);
-            else
-                result = await AssessmentConsumer.UpdateAssessmentAsync(AssessmentId, request);
+            var result = IsNew
+                ? await AssessmentConsumer.CreateAssessmentAsync(request)
+                : await AssessmentConsumer.UpdateAssessmentAsync(AssessmentId, request);
 
-            if (result is not null)
+            if (result.Outcome.Succeeded)
             {
+                rowVersion = result.Saved?.RowVersion;
                 _isDirty = false;
                 Nav.NavigateTo("/admin/assessments");
             }
             else
-                message = AdminRes.AssessmentSaveFailed;
+                message = SaveRefusalMessage(result.Outcome);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogSaveFailed(_logger, ex, AssessmentId);
             message = ErrorMessagesRes.UnexpectedErrorTryAgain;
         }
         finally
@@ -257,8 +267,25 @@ public partial class AdminAssessmentEdit
         }
     }
 
+    // A 400 (the schema is not valid) or a 409 (the key is taken, or another admin saved first) carries the
+    // server's own reason; any other failure (a busy server, no connection) has none to show.
+    private static string SaveRefusalMessage(ApiActionResult outcome) =>
+        outcome.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict && !string.IsNullOrWhiteSpace(outcome.Detail)
+            ? outcome.Detail
+            : AdminRes.AssessmentSaveFailed;
+
     private void GoBack()
     {
         Nav.NavigateTo("/admin/assessments");
     }
+
+    // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error loading the categories for the assessment editor.")]
+    private static partial void LogCategoriesLoadFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error loading assessment {AssessmentId} for the editor.")]
+    private static partial void LogAssessmentLoadFailed(ILogger logger, Exception exception, Guid assessmentId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error saving assessment {AssessmentId} from the editor.")]
+    private static partial void LogSaveFailed(ILogger logger, Exception exception, Guid assessmentId);
 }

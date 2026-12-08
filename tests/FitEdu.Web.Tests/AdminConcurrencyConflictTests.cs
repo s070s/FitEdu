@@ -5,11 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.ApiServices;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Infrastructure.Data;
@@ -80,6 +82,162 @@ public sealed class AdminConcurrencyConflictTests : IDisposable
 
         ShouldBeConflict(result.Result!);
         (await _db.AssessmentDefinitions.AsNoTracking().SingleAsync(a => a.Id == assessment.Id)).TitleEn.ShouldBe("Old");
+    }
+
+    // ---- Assessments: key clash text, unique-index race, RowVersion round trip (P07-6, P07-14) ----
+
+    private const string AssessmentSchema = """{"questions":[{"id":"q1","type":"text"}]}""";
+
+    private static AdminAssessmentsController NewAssessmentsController(ApplicationDbContext db) =>
+        WithContext(new AdminAssessmentsController(db, new HtmlSanitizer(), new MemoryCache(new MemoryCacheOptions())));
+
+    private static SaveAssessmentDefinitionRequest AssessmentRequest(string key, byte[]? rowVersion = null) =>
+        new(key, "Title", null, null, null, AssessmentSchema, RowVersion: rowVersion);
+
+    private static AssessmentDefinition NewAssessment(string key) =>
+        new() { Id = Guid.NewGuid(), Key = key, TitleEn = "Existing", SchemaJson = AssessmentSchema };
+
+    private static void ShouldBeKeyConflict(ActionResult<AdminAssessmentDefinitionDto> result, string key)
+    {
+        var objectResult = result.Result.ShouldBeOfType<ObjectResult>();
+        objectResult.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+        objectResult.Value.ShouldBeOfType<ProblemDetails>().Detail
+            .ShouldBe(ResourceFormat.Fill(ErrorMessagesRes.AssessmentKeyExistsFormat, key));
+    }
+
+    [Fact]
+    public async Task CreateAssessment_KeyAlreadyTaken_Returns409WithTheLocalizedText()
+    {
+        _db.AssessmentDefinitions.Add(NewAssessment("taken"));
+        await _db.SaveChangesAsync();
+
+        var result = await NewAssessmentsController(_db).CreateAssessment(AssessmentRequest("taken"));
+
+        ShouldBeKeyConflict(result, "taken");
+    }
+
+    [Fact]
+    public async Task CreateAssessment_KeyAlreadyTakenForAGreekAdmin_AnswersInGreek()
+    {
+        _db.AssessmentDefinitions.Add(NewAssessment("taken"));
+        await _db.SaveChangesAsync();
+        using var greek = new CultureScope("el");
+
+        var result = await NewAssessmentsController(_db).CreateAssessment(AssessmentRequest("taken"));
+
+        ShouldBeKeyConflict(result, "taken");
+        result.Result.ShouldBeOfType<ObjectResult>().Value.ShouldBeOfType<ProblemDetails>().Detail!.ShouldContain("«taken»");
+    }
+
+    [Fact]
+    public async Task UpdateAssessment_KeyTakenByAnotherAssessment_Returns409WithTheLocalizedText()
+    {
+        var edited = NewAssessment("mine");
+        _db.AssessmentDefinitions.AddRange(edited, NewAssessment("taken"));
+        await _db.SaveChangesAsync();
+
+        var result = await NewAssessmentsController(_db).UpdateAssessment(edited.Id, AssessmentRequest("taken"));
+
+        ShouldBeKeyConflict(result, "taken");
+    }
+
+    [Fact]
+    public async Task CreateAssessment_KeyTakenBetweenTheCheckAndTheSave_Returns409WithTheLocalizedText()
+    {
+        using var db = CreateRaceDb("raced", out var race);
+        race.Armed = true;
+
+        var result = await NewAssessmentsController(db).CreateAssessment(AssessmentRequest("raced"));
+
+        ShouldBeKeyConflict(result, "raced");
+    }
+
+    [Fact]
+    public async Task UpdateAssessment_KeyTakenBetweenTheCheckAndTheSave_Returns409WithTheLocalizedText()
+    {
+        using var db = CreateRaceDb("raced", out var race);
+        var edited = NewAssessment("mine");
+        db.AssessmentDefinitions.Add(edited);
+        await db.SaveChangesAsync();
+        race.Armed = true;
+
+        var result = await NewAssessmentsController(db).UpdateAssessment(edited.Id, AssessmentRequest("raced"));
+
+        ShouldBeKeyConflict(result, "raced");
+    }
+
+    [Fact]
+    public async Task CreateAssessment_SaveFailsWithoutAKeyClash_ThrowsTheSaveFailure()
+    {
+        var failing = new FailingSaveInterceptor { FailSaves = true };
+        using var db = DbContextFactory.CreateInMemory(failing);
+
+        await Should.ThrowAsync<DbUpdateException>(() => NewAssessmentsController(db).CreateAssessment(AssessmentRequest("free")));
+    }
+
+    [Fact]
+    public async Task UpdateAssessment_RowVersionOlderThanTheStoredOne_Returns409_AndKeepsTheirVersion()
+    {
+        var assessment = NewAssessment("k");
+        _db.AssessmentDefinitions.Add(assessment);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        var staleRowVersion = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+        var result = await NewAssessmentsController(_db).UpdateAssessment(assessment.Id, AssessmentRequest("k", staleRowVersion));
+
+        ShouldBeConflict(result.Result!);
+        (await _db.AssessmentDefinitions.AsNoTracking().SingleAsync(a => a.Id == assessment.Id)).TitleEn.ShouldBe("Existing");
+    }
+
+    [Fact]
+    public async Task UpdateAssessment_WithTheRowVersionTheEditorLoaded_Saves()
+    {
+        // The in-memory store generates no row version, so the stored one is set here.
+        byte[] storedVersion = [8, 7, 6, 5, 4, 3, 2, 1];
+        var assessment = NewAssessment("k");
+        assessment.RowVersion = storedVersion;
+        _db.AssessmentDefinitions.Add(assessment);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        var controller = NewAssessmentsController(_db);
+        var loaded = (await controller.GetAssessmentById(assessment.Id)).Result.ShouldBeOfType<OkObjectResult>()
+            .Value.ShouldBeOfType<AdminAssessmentDefinitionDto>();
+        loaded.RowVersion.ShouldBe(storedVersion);
+
+        var result = await controller.UpdateAssessment(assessment.Id, AssessmentRequest("k", loaded.RowVersion));
+
+        result.Result.ShouldBeOfType<OkObjectResult>().Value.ShouldBeOfType<AdminAssessmentDefinitionDto>().TitleEn.ShouldBe("Title");
+    }
+
+    /// <summary>
+    /// A context whose next save first stores another assessment with <paramref name="rivalKey"/> through a second
+    /// context on the same store, then fails as the unique index would: the check before the save saw no clash.
+    /// </summary>
+    private static ApplicationDbContext CreateRaceDb(string rivalKey, out KeyTakenOnSaveInterceptor race)
+    {
+        var storeName = Guid.NewGuid().ToString("N");
+        race = new KeyTakenOnSaveInterceptor(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(storeName).Options, rivalKey);
+        return new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(storeName).AddInterceptors(race).Options);
+    }
+
+    private sealed class KeyTakenOnSaveInterceptor(DbContextOptions<ApplicationDbContext> rivalOptions, string rivalKey) : SaveChangesInterceptor
+    {
+        public bool Armed { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!Armed)
+                return await base.SavingChangesAsync(eventData, result, cancellationToken);
+
+            await using var rival = new ApplicationDbContext(rivalOptions);
+            rival.AssessmentDefinitions.Add(NewAssessment(rivalKey));
+            await rival.SaveChangesAsync(cancellationToken);
+            throw new DbUpdateException("Simulated unique index violation.");
+        }
     }
 
     [Fact]

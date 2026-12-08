@@ -173,6 +173,16 @@ public abstract class ApiClientBase
     protected Task<ApiActionResult> DeleteResultAsync(string url, CancellationToken ct = default) =>
         SendForResultAsync(c => Http.DeleteAsync(url, c), ct);
 
+    /// <summary>POSTs a JSON body and reports the outcome with the refusal reason and the saved item (see <see cref="ApiSaveResult{T}"/>).</summary>
+    protected Task<ApiSaveResult<TResult>> PostJsonSavedAsync<TBody, TResult>(string url, TBody body, CancellationToken ct = default)
+        where TResult : class =>
+        SendForSavedAsync<TResult>(c => Http.PostAsJsonAsync(url, body, c), ct);
+
+    /// <summary>PUTs a JSON body and reports the outcome with the refusal reason and the saved item (see <see cref="ApiSaveResult{T}"/>).</summary>
+    protected Task<ApiSaveResult<TResult>> PutJsonSavedAsync<TBody, TResult>(string url, TBody body, CancellationToken ct = default)
+        where TResult : class =>
+        SendForSavedAsync<TResult>(c => Http.PutAsJsonAsync(url, body, c), ct);
+
     protected Task<TResult?> PutJsonAsync<TBody, TResult>(string url, TBody body, CancellationToken ct = default) =>
         ExecuteAsync(c => Http.PutAsJsonAsync(url, body, c),
             (r, c) => r.Content.ReadFromJsonAsync<TResult>(cancellationToken: c), retryable: false, fallback: default, ct);
@@ -194,6 +204,24 @@ public abstract class ApiClientBase
             return ApiActionResult.Success;
 
         return ApiActionResult.Refused(response.StatusCode, await ReadProblemDetailAsync(response, ct));
+    }
+
+    private async Task<ApiSaveResult<T>> SendForSavedAsync<T>(Func<CancellationToken, Task<HttpResponseMessage>> send, CancellationToken ct)
+        where T : class
+    {
+        var result = await ExecuteAsync(send, ReadSaveResultAsync<T>, retryable: false,
+            fallback: new ApiSaveResult<T>(ApiActionResult.Unreachable), ct, readFailure: true);
+        return result ?? new ApiSaveResult<T>(ApiActionResult.Unreachable);
+    }
+
+    private static async Task<ApiSaveResult<T>?> ReadSaveResultAsync<T>(HttpResponseMessage response, CancellationToken ct)
+        where T : class
+    {
+        if (!response.IsSuccessStatusCode)
+            return new ApiSaveResult<T>(ApiActionResult.Refused(response.StatusCode, await ReadProblemDetailAsync(response, ct)));
+
+        var saved = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
+        return saved is null ? new ApiSaveResult<T>(ApiActionResult.Unreachable) : new ApiSaveResult<T>(ApiActionResult.Success, saved);
     }
 
     // The detail of an RFC 7807 body (what ServiceResultExtensions sends for a refusal), or null for

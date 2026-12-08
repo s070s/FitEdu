@@ -536,6 +536,24 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("ConfirmDeleteAssessment", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Are you sure you want to delete this self-assessment? Its {0} submissions will be deleted for good..
+        /// </summary>
+        public static string ConfirmDeleteAssessmentWithSubmissionsFormat {
+            get {
+                return ResourceManager.GetString("ConfirmDeleteAssessmentWithSubmissionsFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Are you sure you want to delete this self-assessment? Its 1 submission will be deleted for good..
+        /// </summary>
+        public static string ConfirmDeleteAssessmentWithSubmissionsOne {
+            get {
+                return ResourceManager.GetString("ConfirmDeleteAssessmentWithSubmissionsOne", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Are you sure you want to delete this course and all its modules/lessons?.
