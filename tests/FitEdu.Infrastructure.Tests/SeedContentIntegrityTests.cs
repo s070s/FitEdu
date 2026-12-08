@@ -367,6 +367,33 @@ public partial class SeedContentIntegrityTests
         problems.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void Assessments_PassTheSchemaValidator_WithUniqueKeysAndGreekTexts()
+    {
+        var assessmentFiles = SeedJsonFiles.LoadAssessments();
+        var problems = new List<string>();
+
+        foreach (var file in assessmentFiles)
+        {
+            problems.AddRange(AssessmentSchemaValidator.Validate(file.Content.SchemaJson)
+                .Select(problem => $"{file.Name}: {problem.Kind} {problem.QuestionId}"));
+
+            foreach (var question in AssessmentSchemaQuestions.Read(file.Content.SchemaJson))
+            {
+                if (string.IsNullOrWhiteSpace(question.LabelEl))
+                    problems.Add($"{file.Name} / {question.Id}: no Greek label");
+                if (question.OptionsEl.Count != question.OptionsEn.Count)
+                    problems.Add($"{file.Name} / {question.Id}: {question.OptionsEn.Count} English and {question.OptionsEl.Count} Greek options");
+            }
+        }
+
+        var duplicateKeys = assessmentFiles.GroupBy(file => file.Content.Key, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1).Select(group => group.Key);
+
+        problems.ShouldBeEmpty();
+        duplicateKeys.ShouldBeEmpty();
+    }
+
     // ---- Blog --------------------------------------------------------------------------------
 
     [Fact]

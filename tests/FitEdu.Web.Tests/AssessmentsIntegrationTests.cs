@@ -113,6 +113,39 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
     }
 
     [Fact]
+    public async Task GetMine_ReturnsOnlyTheCallersSubmissions()
+    {
+        var admin = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var student = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var other = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var first = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+        var second = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+        var answers = new SubmitAssessmentRequest("""{"q1":"yes"}""", null);
+        (await student.PostAsJsonAsync($"/api/assessments/{first.Id}/submit", answers)).EnsureSuccessStatusCode();
+        (await other.PostAsJsonAsync($"/api/assessments/{second.Id}/submit", answers)).EnsureSuccessStatusCode();
+
+        var mine = await student.GetFromJsonAsync<PagedResult<AssessmentSubmissionDto>>("/api/assessments/mine");
+        var theirs = await other.GetFromJsonAsync<PagedResult<AssessmentSubmissionDto>>("/api/assessments/mine");
+
+        mine!.TotalCount.ShouldBe(1);
+        mine.Items.Select(item => item.AssessmentDefinitionId).ShouldBe([first.Id]);
+        theirs!.TotalCount.ShouldBe(1);
+        theirs.Items.Select(item => item.AssessmentDefinitionId).ShouldBe([second.Id]);
+    }
+
+    [Fact]
+    public async Task DetailAndSubmit_FreeUserWithoutAccess_Return403()
+    {
+        var admin = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var student = await _factory.CreateAuthenticatedClientAsync("Student");
+        var assessment = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+
+        (await student.GetAsync($"/api/assessments/{assessment.Id}")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var submit = await student.PostAsJsonAsync($"/api/assessments/{assessment.Id}/submit", new SubmitAssessmentRequest("""{"q1":"yes"}""", null));
+        submit.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task GetMyCompleted_Anonymous_Returns401()
     {
         var client = _factory.CreateClient();
