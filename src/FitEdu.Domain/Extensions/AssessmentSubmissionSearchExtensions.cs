@@ -12,9 +12,11 @@ public static class AssessmentSubmissionSearchExtensions
     /// EF Core SQL translation intact, and every branch ends with a stable
     /// .ThenBy(Id) tie-breaker so ordering is deterministic across pages.
     /// Unknown keys fall through to the pre-sorting default: SubmittedAt descending.
+    /// With <paramref name="isEl"/> the "title" sort orders by the Greek title (English where none), the
+    /// title the Greek history list shows.
     /// </summary>
     public static IQueryable<AssessmentSubmission> ApplySort(
-        this IQueryable<AssessmentSubmission> query, string? sortBy, string? sortDir)
+        this IQueryable<AssessmentSubmission> query, string? sortBy, string? sortDir, bool isEl = false)
     {
         var ordered = (sortBy?.ToLowerInvariant(), sortDir?.ToLowerInvariant()) switch
         {
@@ -22,7 +24,9 @@ public static class AssessmentSubmissionSearchExtensions
             ("user", _) => query.OrderBy(s => s.User.LastName).ThenBy(s => s.User.FirstName),
             ("email", "desc") => query.OrderByDescending(s => s.User.Email),
             ("email", _) => query.OrderBy(s => s.User.Email),
+            ("title", "desc") when isEl => query.OrderByDescending(s => s.AssessmentDefinition.TitleEl ?? s.AssessmentDefinition.TitleEn),
             ("title", "desc") => query.OrderByDescending(s => s.AssessmentDefinition.TitleEn),
+            ("title", _) when isEl => query.OrderBy(s => s.AssessmentDefinition.TitleEl ?? s.AssessmentDefinition.TitleEn),
             ("title", _) => query.OrderBy(s => s.AssessmentDefinition.TitleEn),
             ("category", "desc") => query.OrderByDescending(s =>
                 s.AssessmentDefinition.Category != null ? s.AssessmentDefinition.Category.NameEn : null),

@@ -123,6 +123,8 @@ public partial class AssessmentService(
             UserId = userId,
             AnswersJson = request.AnswersJson,
             SummaryJson = request.SummaryJson,
+            // P07-4: the answers keep their questions when an admin edits the definition later.
+            SchemaSnapshotJson = assessment.SchemaJson,
             SubmittedAt = DateTimeOffset.UtcNow
         };
 
@@ -133,8 +135,10 @@ public partial class AssessmentService(
     }
 
     public async Task<PagedResult<AssessmentSubmissionDto>> GetMySubmissionsAsync(
-        string userId, int page, int pageSize, string sortBy, string sortDir, CancellationToken cancellationToken = default)
+        string userId, int page, int pageSize, string sortBy, string sortDir, string lang, CancellationToken cancellationToken = default)
     {
+        var isEl = Localized.IsEl(lang);
+
         var query = db.AssessmentSubmissions
             .AsNoTracking()
             .Where(s => s.UserId == userId);
@@ -142,13 +146,16 @@ public partial class AssessmentService(
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query
-            .ApplySort(sortBy, sortDir)
+            .ApplySort(sortBy, sortDir, isEl)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(AssessmentMappings.SubmissionProjection)
+            .Select(AssessmentMappings.SubmissionProjection(isEl))
             .ToListAsync(cancellationToken);
 
-        return new PagedResult<AssessmentSubmissionDto>(items, totalCount, page, pageSize, sortBy, sortDir);
+        // P07-4: the labels come from the schema the member answered, whatever the definition says now.
+        var rows = items.Select(item => item.WithAnswers(isEl)).ToList();
+
+        return new PagedResult<AssessmentSubmissionDto>(rows, totalCount, page, pageSize, sortBy, sortDir);
     }
 
     /// Returns cached resolved schema JSON, or computes and caches it on miss.

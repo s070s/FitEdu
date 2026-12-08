@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using FitEdu.Application.DTOs;
+using FitEdu.Domain.Entities;
+using FitEdu.Infrastructure.Data;
 using Shouldly;
 using Xunit;
 
@@ -108,5 +111,45 @@ public class AdminAssessmentsIntegrationTests : IClassFixture<CustomWebAppFactor
         var row = list!.Items.Single(item => item.Id == created!.Id);
         row.Title.ShouldBe("Title");
         row.TitleEl.ShouldBe("Έλεγχος ετοιμότητας");
+    }
+
+    [Fact]
+    public async Task ListSubmissions_ShowsTheLabelsOfTheSchemaAnsweredAndTheAdminsLanguage()
+    {
+        // P07-3, P07-4: sectioned schema labels, the snapshot over a changed definition, rows without a snapshot.
+        var client = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var (_, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        const string answeredSchema = """{"sections":[{"id":"s1","questions":[{"id":"q1","type":"choice","label":"Old","labelEl":"Παλιό","options":["Yes"],"optionsEl":["Ναι"]}]}]}""";
+        const string currentSchema = """{"sections":[{"id":"s1","questions":[{"id":"q1","type":"text","label":"New"}]}]}""";
+        var definitionId = Guid.NewGuid();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.AssessmentDefinitions.Add(new AssessmentDefinition
+            {
+                Id = definitionId, Key = $"rows-{Guid.NewGuid():N}", TitleEn = "T", SchemaJson = currentSchema
+            });
+            db.AssessmentSubmissions.AddRange(
+                new AssessmentSubmission
+                {
+                    Id = Guid.NewGuid(), AssessmentDefinitionId = definitionId, UserId = userId,
+                    AnswersJson = """{"q1":"Yes"}""", SchemaSnapshotJson = answeredSchema, SubmittedAt = DateTimeOffset.UtcNow
+                },
+                new AssessmentSubmission
+                {
+                    Id = Guid.NewGuid(), AssessmentDefinitionId = definitionId, UserId = userId,
+                    AnswersJson = """{"q1":"free"}""", SubmittedAt = DateTimeOffset.UtcNow.AddDays(-1)
+                });
+            await db.SaveChangesAsync();
+        }
+
+        var greek = await client.GetFromJsonAsync<PagedResult<AssessmentSubmissionListItemDto>>($"/api/admin/assessments/{definitionId}/submissions?lang=el");
+        var english = await client.GetFromJsonAsync<PagedResult<AssessmentSubmissionListItemDto>>($"/api/admin/assessments/{definitionId}/submissions");
+
+        var withSnapshot = greek!.Items[0].Answers.ShouldNotBeNull().ShouldHaveSingleItem();
+        withSnapshot.Label.ShouldBe("Παλιό");
+        withSnapshot.Value.ShouldBe("Ναι");
+        greek.Items[1].Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("New");
+        english!.Items[0].Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("Old");
     }
 }

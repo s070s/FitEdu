@@ -60,7 +60,16 @@ public record AdminAssessmentDefinitionDto(
 );
 
 /// <summary>
-/// DTO for assessment submission by a student.
+/// One answer of a submission as a page shows it: the question's label and the answer, both in the reader's language.
+/// </summary>
+/// <param name="QuestionId">The question's id in the schema.</param>
+/// <param name="Label">The question's label (the id for an answer the schema has no question for).</param>
+/// <param name="Value">The answer; a choice or multi-select option is shown in the reader's language.</param>
+public record AssessmentAnswerRowDto(string QuestionId, string Label, string Value);
+
+/// <summary>
+/// DTO for assessment submission by a student. <paramref name="Answers"/> is filled by the history list
+/// (null right after submit).
 /// </summary>
 public record AssessmentSubmissionDto(
     Guid Id,
@@ -69,7 +78,8 @@ public record AssessmentSubmissionDto(
     string AnswersJson,
     string? SummaryJson,
     DateTimeOffset SubmittedAt,
-    string? CategoryName = null
+    string? CategoryName = null,
+    IReadOnlyList<AssessmentAnswerRowDto>? Answers = null
 );
 
 /// <summary>
@@ -106,5 +116,6 @@ public record AssessmentSubmissionListItemDto(
     string UserDisplayName,
     string AnswersJson,
     string? SummaryJson,
-    DateTimeOffset SubmittedAt
+    DateTimeOffset SubmittedAt,
+    IReadOnlyList<AssessmentAnswerRowDto>? Answers = null
 );

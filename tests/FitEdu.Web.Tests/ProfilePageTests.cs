@@ -58,7 +58,7 @@ public class ProfilePageTests : BunitContext
             [Course(isEnrolled: true), Course(isEnrolled: true), Course(isEnrolled: false)], 3, 1, 100));
         _certificateConsumer.GetMyCertificatesAsync(Arg.Any<string>()).Returns(
             [new CertificateDto(Guid.NewGuid(), Guid.NewGuid(), "Alice Johnson", "Strength Foundations", DateTime.UtcNow, "Active")]);
-        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>()).Returns(
+        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(
             new PagedResult<AssessmentSubmissionDto>([], 4, 1, 1));
     }
 

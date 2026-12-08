@@ -322,16 +322,23 @@ public class AdminAssessmentsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string sortBy = "submittedat",
-        [FromQuery] string sortDir = "desc")
+        [FromQuery] string sortDir = "desc",
+        [FromQuery] string lang = "en")
     {
         (page, pageSize) = PagingParams.Normalize(page, pageSize);
 
-        // Ensure the assessment exists before querying submissions
-        var assessmentExists = await _db.AssessmentDefinitions.AnyAsync(a => a.Id == id);
-        if (!assessmentExists)
+        // Ensure the assessment exists before querying submissions; its current schema serves the
+        // rows saved before submissions kept a snapshot.
+        var currentSchemaJson = await _db.AssessmentDefinitions
+            .Where(a => a.Id == id)
+            .Select(a => a.SchemaJson)
+            .FirstOrDefaultAsync();
+        if (currentSchemaJson == null)
         {
             return NotFound();
         }
+
+        var isEl = Localized.IsEl(lang);
 
         var query = _db.AssessmentSubmissions
             .AsNoTracking()
@@ -344,17 +351,12 @@ public class AdminAssessmentsController : ControllerBase
             .ApplySort(sortBy, sortDir)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(s => new AssessmentSubmissionListItemDto(
-                s.Id,
-                s.UserId,
-                s.User.Email ?? "N/A",
-                s.User.DisplayName ?? $"{s.User.FirstName} {s.User.LastName}",
-                s.AnswersJson,
-                s.SummaryJson,
-                s.SubmittedAt
-            ))
+            .Select(AssessmentMappings.AdminSubmissionProjection)
             .ToListAsync();
 
-        return Ok(new PagedResult<AssessmentSubmissionListItemDto>(items, totalCount, page, pageSize, sortBy, sortDir));
+        // P07-3, P07-4: answer rows with the labels of the schema each member answered, in the admin's language.
+        var rows = items.Select(item => item.WithAnswers(currentSchemaJson, isEl)).ToList();
+
+        return Ok(new PagedResult<AssessmentSubmissionListItemDto>(rows, totalCount, page, pageSize, sortBy, sortDir));
     }
 }

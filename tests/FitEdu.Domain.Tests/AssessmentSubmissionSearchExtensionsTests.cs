@@ -94,6 +94,36 @@ public class AssessmentSubmissionSearchExtensionsTests
     }
 
     [Theory]
+    [InlineData("asc", "2,1,3")]  // "Cardio" (no Greek title, English fallback; Latin before Greek), "Άλφα" (Mindset), "Βήτα" (Skills)
+    [InlineData("desc", "3,1,2")]
+    public async Task ApplySort_TitleForGreek_OrdersByTheGreekTitleWithEnglishFallback(string sortDir, string expectedCsv)
+    {
+        await using var db = await SeedAsync();
+        var definitions = await db.AssessmentDefinitions.ToListAsync();
+        definitions.Single(d => d.TitleEn == "Mindset").TitleEl = "Άλφα";
+        definitions.Single(d => d.TitleEn == "Skills").TitleEl = "Βήτα";
+        await db.SaveChangesAsync();
+
+        var ids = await db.AssessmentSubmissions
+            .ApplySort("title", sortDir, isEl: true)
+            .Select(s => s.Id)
+            .ToListAsync();
+
+        string.Join(",", ids.Select(id => id.ToString("N").TrimStart('0'))).ShouldBe(expectedCsv);
+    }
+
+    [Fact]
+    public void ApplySort_TitleForGreek_TranslatesToSqlServerSql()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer("Server=unused;Database=unused;")
+            .Options;
+        using var db = new ApplicationDbContext(options);
+
+        db.AssessmentSubmissions.ApplySort("title", "asc", isEl: true).ToQueryString().ShouldContain("TitleEl");
+    }
+
+    [Theory]
     [InlineData("user")]
     [InlineData("email")]
     [InlineData("title")]

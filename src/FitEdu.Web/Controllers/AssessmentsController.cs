@@ -71,11 +71,12 @@ public class AssessmentsController(IAssessmentService assessmentService) : Contr
         [FromQuery] int pageSize = 10,
         [FromQuery] string sortBy = "submittedat",
         [FromQuery] string sortDir = "desc",
+        [FromQuery] string lang = "en",
         CancellationToken cancellationToken = default)
     {
         (page, pageSize) = PagingParams.Normalize(page, pageSize);
 
-        var submissions = await assessmentService.GetMySubmissionsAsync(UserId, page, pageSize, sortBy, sortDir, cancellationToken);
+        var submissions = await assessmentService.GetMySubmissionsAsync(UserId, page, pageSize, sortBy, sortDir, lang, cancellationToken);
         return Ok(submissions);
     }
 }

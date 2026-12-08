@@ -14,5 +14,5 @@ public interface IAdminAssessmentConsumer
     Task<bool> DeleteAssessmentAsync(Guid id);
     Task<bool> PublishAssessmentAsync(Guid id);
     Task<bool> UnpublishAssessmentAsync(Guid id);
-    Task<PagedResult<AssessmentSubmissionListItemDto>?> GetSubmissionsAsync(Guid id, int page = 1, int pageSize = 10, string sortBy = "submittedat", string sortDir = "desc");
+    Task<PagedResult<AssessmentSubmissionListItemDto>?> GetSubmissionsAsync(Guid id, int page = 1, int pageSize = 10, string sortBy = "submittedat", string sortDir = "desc", string lang = "en");
 }

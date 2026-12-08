@@ -276,4 +276,129 @@ public class AssessmentServiceTests
         questions[1].GetProperty("type").GetString().ShouldBe("multiselect");
         questions[1].GetProperty("options")[1].GetString().ShouldBe("b");
     }
+
+    // ---- Submission history: snapshot, answer rows, language (P07-3, P07-4, P07-10) ----
+
+    private const string HistorySchemaJson =
+        """{"sections":[{"id":"s1","title":"One","questions":[{"id":"q1","type":"choice","label":"Old label","labelEl":"Παλιά ετικέτα","options":["Yes","No"],"optionsEl":["Ναι","Όχι"]}]}]}""";
+
+    private static async Task<AssessmentDefinition> SeedPublishedAsync(ApplicationDbContext db, string schemaJson = HistorySchemaJson)
+    {
+        var assessment = Published(schemaJson);
+        assessment.TitleEn = "Readiness";
+        assessment.TitleEl = "Ετοιμότητα";
+        assessment.Category = new Category { Id = Guid.NewGuid(), NameEn = "Fitness", NameEl = "Φυσική κατάσταση" };
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+        return assessment;
+    }
+
+    [Fact]
+    public async Task Submit_StoresTheDefinitionsSchemaAsASnapshot()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = await SeedPublishedAsync(db);
+
+        var result = await NewService(db).SubmitAssessmentAsync(
+            UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"Yes"}""", null));
+
+        result.IsSuccess.ShouldBeTrue();
+        (await db.AssessmentSubmissions.SingleAsync()).SchemaSnapshotJson.ShouldBe(HistorySchemaJson);
+    }
+
+    [Fact]
+    public async Task GetMySubmissions_AfterTheSchemaChanged_StillShowsTheOriginalLabel()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = await SeedPublishedAsync(db);
+        var service = NewService(db);
+        await service.SubmitAssessmentAsync(UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"Yes"}""", null));
+
+        assessment.SchemaJson = HistorySchemaJson.Replace("Old label", "New label").Replace("q1", "q9");
+        await db.SaveChangesAsync();
+
+        var page = await service.GetMySubmissionsAsync(UserId, 1, 10, "submittedat", "desc", "en");
+
+        var row = page.Items.Single().Answers.ShouldNotBeNull().ShouldHaveSingleItem();
+        row.QuestionId.ShouldBe("q1");
+        row.Label.ShouldBe("Old label");
+    }
+
+    [Fact]
+    public async Task GetMySubmissions_AfterUnpublish_StillShowsLabels()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = await SeedPublishedAsync(db);
+        var service = NewService(db);
+        await service.SubmitAssessmentAsync(UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"No"}""", null));
+
+        assessment.IsPublished = false;
+        assessment.RequiredTier = SubscriptionTier.Pro;
+        await db.SaveChangesAsync();
+
+        var page = await service.GetMySubmissionsAsync(UserId, 1, 10, "submittedat", "desc", "en");
+
+        page.Items.Single().Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("Old label");
+    }
+
+    [Fact]
+    public async Task GetMySubmissions_RowWithoutASnapshot_UsesTheDefinitionsSchema()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = await SeedPublishedAsync(db);
+        db.AssessmentSubmissions.Add(new AssessmentSubmission
+        {
+            Id = Guid.NewGuid(), AssessmentDefinitionId = assessment.Id, UserId = UserId, AnswersJson = """{"q1":"Yes"}"""
+        });
+        await db.SaveChangesAsync();
+
+        var page = await NewService(db).GetMySubmissionsAsync(UserId, 1, 10, "submittedat", "desc", "en");
+
+        page.Items.Single().Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("Old label");
+    }
+
+    [Fact]
+    public async Task GetMySubmissions_Greek_ShowsGreekTitleCategoryLabelAndOption()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = await SeedPublishedAsync(db);
+        var service = NewService(db);
+        await service.SubmitAssessmentAsync(UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"Yes"}""", null));
+
+        var greek = (await service.GetMySubmissionsAsync(UserId, 1, 10, "submittedat", "desc", "el")).Items.Single();
+        var english = (await service.GetMySubmissionsAsync(UserId, 1, 10, "submittedat", "desc", "en")).Items.Single();
+
+        greek.AssessmentTitle.ShouldBe("Ετοιμότητα");
+        greek.CategoryName.ShouldBe("Φυσική κατάσταση");
+        var row = greek.Answers.ShouldNotBeNull().ShouldHaveSingleItem();
+        row.Label.ShouldBe("Παλιά ετικέτα");
+        row.Value.ShouldBe("Ναι");
+        english.AssessmentTitle.ShouldBe("Readiness");
+        english.CategoryName.ShouldBe("Fitness");
+        english.Answers.ShouldNotBeNull().ShouldHaveSingleItem().Value.ShouldBe("Yes");
+    }
+
+    [Fact]
+    public async Task GetMySubmissions_TitleSort_UsesTheGreekTitleForGreek()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var first = await SeedPublishedAsync(db);   // en "Readiness", el "Ετοιμότητα"
+        var second = Published(HistorySchemaJson);
+        second.TitleEn = "Zebra";
+        second.TitleEl = "Άλφα";                     // sorts before "Ετοιμότητα" in Greek, after "Readiness" in English
+        db.AssessmentDefinitions.Add(second);
+        foreach (var definition in new[] { first, second })
+            db.AssessmentSubmissions.Add(new AssessmentSubmission
+            {
+                Id = Guid.NewGuid(), AssessmentDefinitionId = definition.Id, UserId = UserId, AnswersJson = "{}"
+            });
+        await db.SaveChangesAsync();
+        var service = NewService(db);
+
+        var greek = await service.GetMySubmissionsAsync(UserId, 1, 10, "title", "asc", "el");
+        var english = await service.GetMySubmissionsAsync(UserId, 1, 10, "title", "asc", "en");
+
+        greek.Items.Select(item => item.AssessmentTitle).ShouldBe(["Άλφα", "Ετοιμότητα"]);
+        english.Items.Select(item => item.AssessmentTitle).ShouldBe(["Readiness", "Zebra"]);
+    }
 }

@@ -46,7 +46,7 @@ public class AssessmentsPageTests : BunitContext
         var open = Definition("Mobility");
         _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns(new PagedResult<AssessmentDefinitionDto>([done, open], 2, 1, 10));
-        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
             .Returns(new PagedResult<AssessmentSubmissionDto>(
                 [new(Guid.NewGuid(), done.Id, done.Title, "{}", null, DateTimeOffset.UtcNow)], 1, 1, 100));
 
@@ -64,7 +64,7 @@ public class AssessmentsPageTests : BunitContext
         GivenAccess(true);
         _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns(new TaskCompletionSource<PagedResult<AssessmentDefinitionDto>>().Task);
-        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
             .Returns(new TaskCompletionSource<PagedResult<AssessmentSubmissionDto>?>().Task);
 
         var cut = Render<Assessments>();

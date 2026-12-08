@@ -25,6 +25,6 @@ public class AssessmentConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenPro
     public Task<AssessmentSubmissionDto?> SubmitAssessmentAsync(Guid id, SubmitAssessmentRequest request)
         => PostJsonAsync<SubmitAssessmentRequest, AssessmentSubmissionDto>($"api/assessments/{id}/submit", request);
 
-    public Task<PagedResult<AssessmentSubmissionDto>?> GetMySubmissionsAsync(int page = 1, int pageSize = 10, string sortBy = "submittedat", string sortDir = "desc")
-        => GetAsync<PagedResult<AssessmentSubmissionDto>>($"api/assessments/mine?page={page}&pageSize={pageSize}&sortBy={sortBy}&sortDir={sortDir}");
+    public Task<PagedResult<AssessmentSubmissionDto>?> GetMySubmissionsAsync(int page = 1, int pageSize = 10, string sortBy = "submittedat", string sortDir = "desc", string lang = "en")
+        => GetAsync<PagedResult<AssessmentSubmissionDto>>($"api/assessments/mine?page={page}&pageSize={pageSize}&sortBy={sortBy}&sortDir={sortDir}&lang={lang}");
 }
