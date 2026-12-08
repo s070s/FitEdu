@@ -50,6 +50,25 @@
                     <QuillEditor @ref="descriptionEditorEl" Content="@assessmentDescriptionEl" MinHeight="120px" Placeholder="@ContentLanguageText.Greek(nameof(AdminRes.EditorPlaceholder))" />
                 </div>
                 <div class="mb-3">
+                    <label class="form-label" id="required-tier-label">@AdminRes.RequiredTier</label>
+                    <div class="tier-selector" role="radiogroup" aria-labelledby="required-tier-label">
+                        @foreach (var tier in Enum.GetValues<SubscriptionTier>())
+                        {
+                            <label class="tier-option @(assessmentRequiredTier == tier ? "selected" : "")">
+                                <input type="radio"
+                                       name="requiredTier"
+                                       value="@tier"
+                                       checked="@(assessmentRequiredTier == tier)"
+                                       @onchange="() => assessmentRequiredTier = tier" />
+                                @TierLabels.Name(tier)
+                            </label>
+                        }
+                    </div>
+                    <small class="form-text text-light-muted">
+                        @AdminRes.RequiredTierHint
+                    </small>
+                </div>
+                <div class="mb-3">
                     <label class="form-label" for="assessment-category">@CategoryRes.CategoryLabel</label>
                     <select id="assessment-category" class="form-select" value="@CategorySelectValue" @onchange="OnCategorySelectChanged">
                         <option value="none">@CategoryRes.NoneCategory</option>

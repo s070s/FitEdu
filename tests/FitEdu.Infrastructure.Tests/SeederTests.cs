@@ -491,6 +491,25 @@ public sealed class SeederTests : IDisposable
         category.NameEl.ShouldBe("Απόδοση");
     }
 
+    [Theory]
+    [InlineData("\"requiredTier\": \"Pro\",", SubscriptionTier.Pro)]
+    [InlineData("\"requiredTier\": \"plus\",", SubscriptionTier.Plus)]
+    [InlineData("", SubscriptionTier.Free)]
+    [InlineData("\"requiredTier\": \"Platinum\",", SubscriptionTier.Free)]
+    [InlineData("\"requiredTier\": \"42\",", SubscriptionTier.Free)]
+    public async Task AssessmentSeeder_RequiredTier_IsReadAndDefaultsToFree(string tierProperty, SubscriptionTier expected)
+    {
+        // BIZ-5: the seed had no way to set the tier, so every assessment was Free.
+        await using var db = DbContextFactory.CreateInMemory();
+        var dir = TempDirWith("assessment.json", $$"""
+        { "key": "tiered", "title": "Tiered", {{tierProperty}} "schemaJson": "{\"questions\":[]}" }
+        """);
+
+        await AssessmentSeeder.SeedFromJsonAsync(db, dir, NullLogger.Instance);
+
+        (await db.AssessmentDefinitions.SingleAsync()).RequiredTier.ShouldBe(expected);
+    }
+
     private static string AssessmentSeedJson(string key, string schemaJson) =>
         $$"""{ "key": "{{key}}", "title": "{{key}}", "schemaJson": {{System.Text.Json.JsonSerializer.Serialize(schemaJson)}} }""";
 

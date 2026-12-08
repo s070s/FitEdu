@@ -76,10 +76,13 @@ public partial class AssessmentForm
         try
         {
             var lang = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "el" ? "el" : "en";
-            assessment = await AssessmentConsumer.GetAssessmentAsync(AssessmentId, lang);
+            var lookup = await AssessmentConsumer.LookupAssessmentAsync(AssessmentId, lang);
+            assessment = lookup.Item;
             if (assessment is null)
             {
-                _loadError = AssessmentRes.AssessmentNotFound;
+                // A 403 carries the reason (the plan is too low for this self-check): show it, not "not found".
+                _loadError = lookup.ForbiddenDetail
+                    ?? (lookup.RequestFailed ? AssessmentRes.FailedToLoadAssessment : AssessmentRes.AssessmentNotFound);
                 return;
             }
 

@@ -4,7 +4,9 @@ using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
+using FitEdu.Domain.Enums;
 using FitEdu.Shared.Resources;
 using FitEdu.TestSupport;
 using FitEdu.Web.Consumers;
@@ -74,5 +76,23 @@ public class AdminAssessmentEditTests : BunitContext
         var savedSchema = JsonNode.Parse(_savedRequest.SchemaJson);
         JsonNode.DeepEquals(JsonNode.Parse(originalSchema), savedSchema)
             .ShouldBeTrue($"{fileName} changed on save. Saved schema: {savedSchema?.ToJsonString()}");
+    }
+
+    [Fact]
+    public void AdminAssessmentEdit_RequiredTier_IsLoadedPickedAndSaved()
+    {
+        var id = Guid.NewGuid();
+        _assessmentConsumer.GetAssessmentAsync(id).Returns(Assessment(id, "tiered", "Tiered", null, "{}") with { RequiredTier = SubscriptionTier.Pro });
+
+        var page = Render<AdminAssessmentEdit>(parameters => parameters.Add(p => p.AssessmentId, id));
+        var radios = page.FindAll(".tier-selector input[type=radio]");
+        radios.Count.ShouldBe(Enum.GetValues<SubscriptionTier>().Length);
+        page.Find(".tier-option.selected").TextContent.Trim().ShouldBe(TierLabels.Name(SubscriptionTier.Pro));
+
+        page.Find(".tier-selector input[value=Plus]").Change(true);
+        page.FindAll("button").First(button => button.TextContent.Trim() == AdminRes.SaveAssessment).Click();
+
+        _savedRequest.ShouldNotBeNull();
+        _savedRequest.RequiredTier.ShouldBe(SubscriptionTier.Plus);
     }
 }

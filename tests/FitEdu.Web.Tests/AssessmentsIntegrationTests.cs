@@ -65,4 +65,58 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
         after!.SchemaJson.ShouldContain("Second question");
         after.SchemaJson.ShouldNotContain("First question");
     }
+
+    private static async Task<AdminAssessmentDefinitionDto> PublishedAssessmentAsync(HttpClient admin, SubscriptionTier tier)
+    {
+        var request = Save($"tier-{Guid.NewGuid():N}", SchemaWith("q1", "Question")) with { RequiredTier = tier };
+        var created = await (await admin.PostAsJsonAsync("/api/admin/assessments", request)).Content.ReadFromJsonAsync<AdminAssessmentDefinitionDto>();
+        (await admin.PostAsync($"/api/admin/assessments/{created!.Id}/publish", null)).EnsureSuccessStatusCode();
+        return created;
+    }
+
+    [Theory]
+    [InlineData(SubscriptionTier.Plus, SubscriptionTier.Pro, HttpStatusCode.Forbidden)]
+    [InlineData(SubscriptionTier.Pro, SubscriptionTier.Pro, HttpStatusCode.OK)]
+    [InlineData(SubscriptionTier.Pro, SubscriptionTier.Plus, HttpStatusCode.OK)]
+    public async Task GetAssessment_ByTier_RefusesALowerTierAndCarriesTheTier(SubscriptionTier userTier, SubscriptionTier requiredTier, HttpStatusCode expected)
+    {
+        // BIZ-5: the detail used to open for any plan with assessment access; only submitting checked the tier.
+        var admin = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var student = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", userTier);
+        var assessment = await PublishedAssessmentAsync(admin, requiredTier);
+
+        var response = await student.GetAsync($"/api/assessments/{assessment.Id}?lang=en");
+
+        response.StatusCode.ShouldBe(expected);
+        if (expected == HttpStatusCode.OK)
+            (await response.Content.ReadFromJsonAsync<AssessmentDefinitionDto>())!.RequiredTier.ShouldBe(requiredTier);
+    }
+
+    [Fact]
+    public async Task GetMyCompleted_ReturnsOnlyTheCallersDistinctAssessmentIds()
+    {
+        // P07-12: the page used to infer the completed marks from the first 100 submissions.
+        var admin = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var student = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var other = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var first = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+        var second = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+        var answers = new SubmitAssessmentRequest("""{"q1":"yes"}""", null);
+        foreach (var (client, id) in new[] { (student, first.Id), (student, first.Id), (other, second.Id) })
+            (await client.PostAsJsonAsync($"/api/assessments/{id}/submit", answers)).EnsureSuccessStatusCode();
+
+        var mine = await student.GetFromJsonAsync<List<Guid>>("/api/assessments/mine/completed");
+        var theirs = await other.GetFromJsonAsync<List<Guid>>("/api/assessments/mine/completed");
+
+        mine.ShouldBe([first.Id]);
+        theirs.ShouldBe([second.Id]);
+    }
+
+    [Fact]
+    public async Task GetMyCompleted_Anonymous_Returns401()
+    {
+        var client = _factory.CreateClient();
+
+        (await client.GetAsync("/api/assessments/mine/completed")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
 }

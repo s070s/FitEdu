@@ -64,8 +64,8 @@ public class AssessmentDefinition : AuditableEntity, IPublishable
     }
 
     /// <summary>
-    /// Minimum subscription tier required to access this assessment.
-    /// Default is Free (all users can access).
+    /// Minimum subscription tier a member needs to open and submit this assessment (a lower tier gets
+    /// a 403 on both). The list shows the tier as a badge on the card. Default is Free.
     /// </summary>
     public SubscriptionTier RequiredTier { get; set; } = SubscriptionTier.Free;
 

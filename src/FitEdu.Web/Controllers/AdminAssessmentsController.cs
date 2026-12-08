@@ -61,13 +61,14 @@ public class AdminAssessmentsController : ControllerBase
         var query = _db.AssessmentDefinitions.AsNoTracking();
 
         // UX-13: same EF.Functions.Like approach as BlogArticleService/AdminCourseService.
-        if (!string.IsNullOrWhiteSpace(search))
+        // P07-16: the pattern escapes %, _ and [ so they match themselves.
+        if (LikeSearch.ContainsPattern(search) is { } term)
         {
-            var term = $"%{search.Trim()}%";
+            const string escape = LikeSearch.EscapeCharacter;
             query = query.Where(a =>
-                EF.Functions.Like(a.TitleEn, term) ||
-                (a.TitleEl != null && EF.Functions.Like(a.TitleEl, term)) ||
-                EF.Functions.Like(a.Key, term));
+                EF.Functions.Like(a.TitleEn, term, escape) ||
+                (a.TitleEl != null && EF.Functions.Like(a.TitleEl, term, escape)) ||
+                EF.Functions.Like(a.Key, term, escape));
         }
 
         var totalCount = await query.CountAsync();
@@ -146,6 +147,7 @@ public class AdminAssessmentsController : ControllerBase
             DescriptionEl = request.DescriptionEl is not null ? _sanitizer.Sanitize(request.DescriptionEl) : null,
             SchemaJson = request.SchemaJson,
             CategoryId = categoryId,
+            RequiredTier = request.RequiredTier,
             IsPublished = false,
             UpdatedByUserId = UserId
         };
@@ -203,6 +205,7 @@ public class AdminAssessmentsController : ControllerBase
         assessment.DescriptionEl = request.DescriptionEl is not null ? _sanitizer.Sanitize(request.DescriptionEl) : null;
         assessment.SchemaJson = request.SchemaJson;
         assessment.CategoryId = categoryId;
+        assessment.RequiredTier = request.RequiredTier;
         assessment.UpdatedAt = DateTimeOffset.UtcNow;
         assessment.UpdatedByUserId = UserId;
 

@@ -22,9 +22,15 @@ public class AssessmentConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenPro
     public Task<AssessmentDefinitionDto?> GetAssessmentAsync(Guid id, string lang = "en")
         => GetAsync<AssessmentDefinitionDto>($"api/assessments/{id}?lang={lang}");
 
+    public Task<ApiLookup<AssessmentDefinitionDto>> LookupAssessmentAsync(Guid id, string lang = "en")
+        => GetLookupAsync<AssessmentDefinitionDto>($"api/assessments/{id}?lang={lang}");
+
     public Task<AssessmentSubmissionDto?> SubmitAssessmentAsync(Guid id, SubmitAssessmentRequest request)
         => PostJsonAsync<SubmitAssessmentRequest, AssessmentSubmissionDto>($"api/assessments/{id}/submit", request);
 
     public Task<PagedResult<AssessmentSubmissionDto>?> GetMySubmissionsAsync(int page = 1, int pageSize = 10, string sortBy = "submittedat", string sortDir = "desc", string lang = "en")
         => GetAsync<PagedResult<AssessmentSubmissionDto>>($"api/assessments/mine?page={page}&pageSize={pageSize}&sortBy={sortBy}&sortDir={sortDir}&lang={lang}");
+
+    public Task<List<Guid>?> GetMyCompletedIdsAsync()
+        => GetAsync<List<Guid>>("api/assessments/mine/completed");
 }

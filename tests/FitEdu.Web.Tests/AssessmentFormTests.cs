@@ -6,6 +6,7 @@ using System.Text.Json;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
+using FitEdu.Shared.Resources;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Pages;
 using Shouldly;
@@ -49,7 +50,7 @@ public class AssessmentFormTests : BunitContext
         var definition = new AssessmentDefinitionDto(
             _assessmentId, "check_v1", "Readiness Check", "A short check.", schemaJson, true,
             DateTimeOffset.UtcNow, null, DateTimeOffset.UtcNow, null, "Readiness");
-        _assessmentConsumer.GetAssessmentAsync(_assessmentId, Arg.Any<string>()).Returns(definition);
+        _assessmentConsumer.LookupAssessmentAsync(_assessmentId, Arg.Any<string>()).Returns(ApiLookup.Found(definition));
 
         return Render<AssessmentForm>(parameters => parameters.Add(page => page.AssessmentId, _assessmentId));
     }
@@ -180,5 +181,28 @@ public class AssessmentFormTests : BunitContext
 
         cut.Find("[role=alert]").TextContent.ShouldNotBeNullOrWhiteSpace();
         _assessmentConsumer.DidNotReceive().SubmitAssessmentAsync(Arg.Any<Guid>(), Arg.Any<SubmitAssessmentRequest>());
+    }
+
+    [Fact]
+    public void Load_PlanBelowTheRequiredTier_ShowsTheRefusalNotNotFound()
+    {
+        // BIZ-5: the API answers 403 with the plan the self-check needs; the page used to say "not found".
+        const string refusal = "This self-assessment needs the Pro plan or higher.";
+        _assessmentConsumer.LookupAssessmentAsync(_assessmentId, Arg.Any<string>())
+            .Returns(ApiLookup.Forbidden<AssessmentDefinitionDto>(refusal));
+
+        var cut = Render<AssessmentForm>(parameters => parameters.Add(page => page.AssessmentId, _assessmentId));
+
+        cut.Find("p.text-danger[role=alert]").TextContent.ShouldBe(refusal);
+    }
+
+    [Fact]
+    public void Load_MissingAssessment_ShowsNotFound()
+    {
+        _assessmentConsumer.LookupAssessmentAsync(_assessmentId, Arg.Any<string>()).Returns(ApiLookup.NotFound<AssessmentDefinitionDto>());
+
+        var cut = Render<AssessmentForm>(parameters => parameters.Add(page => page.AssessmentId, _assessmentId));
+
+        cut.Find("p.text-danger[role=alert]").TextContent.ShouldBe(AssessmentRes.AssessmentNotFound);
     }
 }

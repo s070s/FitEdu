@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
+using FitEdu.Domain.Enums;
 using FitEdu.Infrastructure.Data;
 using Shouldly;
 using Xunit;
@@ -151,5 +152,71 @@ public class AdminAssessmentsIntegrationTests : IClassFixture<CustomWebAppFactor
         withSnapshot.Value.ShouldBe("Ναι");
         greek.Items[1].Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("New");
         english!.Items[0].Answers.ShouldNotBeNull().ShouldHaveSingleItem().Label.ShouldBe("Old");
+    }
+
+    [Fact]
+    public async Task CreateAndUpdateAssessment_RequiredTier_RoundTripsAndShowsInTheList()
+    {
+        // BIZ-5: the tier could not be set from the editor or the API, so every list row said Free.
+        var client = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var schema = "{\"questions\":[{\"id\":\"q1\",\"type\":\"text\"}]}";
+        var key = $"tier-{Guid.NewGuid():N}";
+
+        var created = await (await client.PostAsJsonAsync("/api/admin/assessments", Request(key, schema) with { RequiredTier = SubscriptionTier.Pro }))
+            .Content.ReadFromJsonAsync<AdminAssessmentDefinitionDto>();
+        created!.RequiredTier.ShouldBe(SubscriptionTier.Pro);
+        (await client.GetFromJsonAsync<AdminAssessmentDefinitionDto>($"/api/admin/assessments/{created.Id}"))!.RequiredTier.ShouldBe(SubscriptionTier.Pro);
+
+        var updated = await (await client.PutAsJsonAsync($"/api/admin/assessments/{created.Id}", Request(key, schema) with { RequiredTier = SubscriptionTier.Plus }))
+            .Content.ReadFromJsonAsync<AdminAssessmentDefinitionDto>();
+        updated!.RequiredTier.ShouldBe(SubscriptionTier.Plus);
+
+        var list = await client.GetFromJsonAsync<PagedResult<AssessmentDefinitionListItemDto>>($"/api/admin/assessments?search={key}");
+        list!.Items.Single().RequiredTier.ShouldBe(SubscriptionTier.Plus);
+    }
+
+    [Fact]
+    public async Task CreateAssessment_NoTierSent_IsFree()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Admin");
+
+        var created = await (await client.PostAsJsonAsync("/api/admin/assessments",
+            Request($"free-{Guid.NewGuid():N}", "{\"questions\":[{\"id\":\"q1\",\"type\":\"text\"}]}")))
+            .Content.ReadFromJsonAsync<AdminAssessmentDefinitionDto>();
+
+        created!.RequiredTier.ShouldBe(SubscriptionTier.Free);
+    }
+
+    [Fact]
+    public async Task CreateAssessment_UnknownTierNumber_Returns400()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var body = new
+        {
+            key = $"bad-tier-{Guid.NewGuid():N}",
+            titleEn = "T",
+            schemaJson = "{\"questions\":[{\"id\":\"q1\",\"type\":\"text\"}]}",
+            requiredTier = 99
+        };
+
+        var response = await client.PostAsJsonAsync("/api/admin/assessments", body);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetAssessments_SearchWithPercent_MatchesThePercentSignOnly()
+    {
+        // P07-16: % in the search used to be a wildcard, so "100%" also found "1000".
+        var client = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var token = Guid.NewGuid().ToString("N");
+        var schema = "{\"questions\":[{\"id\":\"q1\",\"type\":\"text\"}]}";
+        foreach (var title in new[] { $"{token}-100%", $"{token}-1000" })
+            (await client.PostAsJsonAsync("/api/admin/assessments", new SaveAssessmentDefinitionRequest($"k-{Guid.NewGuid():N}", title, null, null, null, schema)))
+                .EnsureSuccessStatusCode();
+
+        var list = await client.GetFromJsonAsync<PagedResult<AssessmentDefinitionListItemDto>>($"/api/admin/assessments?search={token}-100%25");
+
+        list!.Items.Select(item => item.Title).ShouldBe([$"{token}-100%"]);
     }
 }

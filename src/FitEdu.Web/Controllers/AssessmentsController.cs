@@ -79,4 +79,14 @@ public class AssessmentsController(IAssessmentService assessmentService) : Contr
         var submissions = await assessmentService.GetMySubmissionsAsync(UserId, page, pageSize, sortBy, sortDir, lang, cancellationToken);
         return Ok(submissions);
     }
+
+    /// <summary>
+    /// Get the ids of the assessments the current user has submitted at least once.
+    /// </summary>
+    [HttpGet("mine/completed")]
+    public async Task<ActionResult<IReadOnlyList<Guid>>> GetMyCompletedIds(CancellationToken cancellationToken = default)
+    {
+        var ids = await assessmentService.GetMyCompletedIdsAsync(UserId, cancellationToken);
+        return Ok(ids);
+    }
 }

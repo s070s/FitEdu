@@ -437,4 +437,135 @@ public class AssessmentServiceTests
 
         (await StoredAnswersAfterSubmitAsync(answers)).ShouldBe(answers);
     }
+
+    // ---- Tier gate, list order, search and completed ids (BIZ-5, P07-10, P07-12, P07-16) ----------
+
+    [Theory]
+    [InlineData(SubscriptionTier.Free, SubscriptionTier.Pro, 403)]
+    [InlineData(SubscriptionTier.Plus, SubscriptionTier.Pro, 403)]
+    [InlineData(SubscriptionTier.Pro, SubscriptionTier.Pro, 200)]
+    [InlineData(SubscriptionTier.Pro, SubscriptionTier.Plus, 200)]
+    [InlineData(SubscriptionTier.Free, SubscriptionTier.Free, 200)]
+    public async Task GetAssessment_ByTier_RefusesALowerTierAndOpensEqualOrHigher(SubscriptionTier userTier, SubscriptionTier requiredTier, int expectedStatus)
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published();
+        assessment.RequiredTier = requiredTier;
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db, userTier).GetAssessmentAsync(UserId, assessment.Id, "en");
+
+        result.StatusCode.ShouldBe(expectedStatus);
+    }
+
+    [Fact]
+    public async Task GetAssessment_LowerTier_NamesTheRequiredPlan()
+    {
+        using var cultureScope = new CultureScope("en");
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published();
+        assessment.RequiredTier = SubscriptionTier.Pro;
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db, SubscriptionTier.Plus).GetAssessmentAsync(UserId, assessment.Id, "en");
+
+        result.ErrorMessage.ShouldBe("This self-assessment needs the Pro plan or higher.");
+    }
+
+    [Fact]
+    public async Task GetAssessmentAndList_CarryTheRequiredTier()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published();
+        assessment.RequiredTier = SubscriptionTier.Plus;
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+        var service = NewService(db);
+
+        var detail = await service.GetAssessmentAsync(UserId, assessment.Id, "en");
+        var list = await service.GetPublishedAssessmentsAsync(UserId, 1, 10, "en");
+
+        detail.Value!.RequiredTier.ShouldBe(SubscriptionTier.Plus);
+        list.Value!.Items.Single().RequiredTier.ShouldBe(SubscriptionTier.Plus);
+    }
+
+    [Fact]
+    public async Task GetPublishedAssessments_Greek_SortsByTheGreekTitle()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var zebra = Published();
+        zebra.TitleEn = "Zebra";
+        zebra.TitleEl = "Άλφα";          // first in Greek, last in English
+        var apple = Published();
+        apple.TitleEn = "Apple";
+        apple.TitleEl = "Ωμέγα";
+        var untranslated = Published();
+        untranslated.TitleEn = "Mango";   // no Greek title: sorts by the English one (Latin letters sort before Greek ones)
+        db.AssessmentDefinitions.AddRange(zebra, apple, untranslated);
+        await db.SaveChangesAsync();
+        var service = NewService(db);
+
+        var greek = await service.GetPublishedAssessmentsAsync(UserId, 1, 10, "el");
+        var english = await service.GetPublishedAssessmentsAsync(UserId, 1, 10, "en");
+
+        greek.Value!.Items.Select(item => item.Title).ShouldBe(["Mango", "Άλφα", "Ωμέγα"]);
+        english.Value!.Items.Select(item => item.Title).ShouldBe(["Apple", "Mango", "Zebra"]);
+    }
+
+    [Theory]
+    [InlineData("0%", "100% Fit")]
+    [InlineData("a_b", "a_b check")]
+    [InlineData("[x", "[x] check")]
+    [InlineData("  100%  ", "100% Fit")]
+    public async Task GetPublishedAssessments_Search_TreatsWildcardsAsPlainText(string search, string expectedTitle)
+    {
+        await using var db = DbContextFactory.CreateSqlite();
+        foreach (var title in new[] { "100% Fit", "1000 Steps", "a_b check", "axb check", "[x] check", "x check" })
+        {
+            var assessment = Published();
+            assessment.TitleEn = title;
+            db.AssessmentDefinitions.Add(assessment);
+        }
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db).GetPublishedAssessmentsAsync(UserId, 1, 10, "en", search: search);
+
+        result.Value!.Items.Select(item => item.Title).ShouldBe([expectedTitle]);
+    }
+
+    [Fact]
+    public async Task GetPublishedAssessments_SearchLongerThanTheCap_IsCutNotRefused()
+    {
+        await using var db = DbContextFactory.CreateSqlite();
+        var assessment = Published();
+        assessment.TitleEn = new string('a', LikeSearch.MaxLength) + " tail";
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db).GetPublishedAssessmentsAsync(UserId, 1, 10, "en", search: new string('a', LikeSearch.MaxLength + 50));
+
+        result.Value!.Items.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GetMyCompletedIds_ReturnsTheCallersDistinctIdsOnly()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var first = Published();
+        var second = Published();
+        var untouched = Published();
+        db.AssessmentDefinitions.AddRange(first, second, untouched);
+        foreach (var (definition, userId) in new[] { (first, UserId), (first, UserId), (second, UserId), (second, "other-user"), (untouched, "other-user") })
+            db.AssessmentSubmissions.Add(new AssessmentSubmission
+            {
+                Id = Guid.NewGuid(), AssessmentDefinitionId = definition.Id, UserId = userId, AnswersJson = "{}"
+            });
+        await db.SaveChangesAsync();
+
+        var ids = await NewService(db).GetMyCompletedIdsAsync(UserId);
+
+        ids.Order().ShouldBe(new[] { first.Id, second.Id }.Order());
+    }
 }

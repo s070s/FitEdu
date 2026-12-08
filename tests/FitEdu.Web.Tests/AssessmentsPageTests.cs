@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
 using FitEdu.Shared.Resources;
@@ -46,9 +47,7 @@ public class AssessmentsPageTests : BunitContext
         var open = Definition("Mobility");
         _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns(new PagedResult<AssessmentDefinitionDto>([done, open], 2, 1, 10));
-        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new PagedResult<AssessmentSubmissionDto>(
-                [new(Guid.NewGuid(), done.Id, done.Title, "{}", null, DateTimeOffset.UtcNow)], 1, 1, 100));
+        _assessmentConsumer.GetMyCompletedIdsAsync().Returns([done.Id]);
 
         var cut = Render<Assessments>();
 
@@ -64,8 +63,7 @@ public class AssessmentsPageTests : BunitContext
         GivenAccess(true);
         _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
             .Returns(new TaskCompletionSource<PagedResult<AssessmentDefinitionDto>>().Task);
-        _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>())
-            .Returns(new TaskCompletionSource<PagedResult<AssessmentSubmissionDto>?>().Task);
+        _assessmentConsumer.GetMyCompletedIdsAsync().Returns(new TaskCompletionSource<List<Guid>?>().Task);
 
         var cut = Render<Assessments>();
 
@@ -84,5 +82,39 @@ public class AssessmentsPageTests : BunitContext
 
         cut.Find(".upgrade-prompt a").GetAttribute("href").ShouldBe("/pricing");
         cut.FindAll(".assessment-card").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Cards_ShowTheTierBadgeOnlyForAPaidTier()
+    {
+        // BIZ-5: the list gave no hint that a self-check needs a higher plan.
+        GivenAccess(true);
+        var free = Definition("Sleep");
+        var pro = Definition("Mobility") with { RequiredTier = SubscriptionTier.Pro };
+        _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
+            .Returns(new PagedResult<AssessmentDefinitionDto>([free, pro], 2, 1, 10));
+        _assessmentConsumer.GetMyCompletedIdsAsync().Returns([]);
+
+        var cut = Render<Assessments>();
+
+        var badges = cut.FindAll(".assessment-card .tier-badge");
+        badges.Count.ShouldBe(1);
+        badges[0].ClassList.ShouldContain("tier-pro");
+        badges[0].TextContent.ShouldBe(TierLabels.Name(SubscriptionTier.Pro));
+    }
+
+    [Fact]
+    public void CompletedMarks_ComeFromTheCompletedIdsCallNotTheSubmissionHistory()
+    {
+        GivenAccess(true);
+        var done = Definition("Sleep");
+        _assessmentConsumer.GetAssessmentsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>())
+            .Returns(new PagedResult<AssessmentDefinitionDto>([done], 1, 1, 10));
+        _assessmentConsumer.GetMyCompletedIdsAsync().Returns([done.Id]);
+
+        var cut = Render<Assessments>();
+
+        cut.FindAll(".assessment-card--completed").Count.ShouldBe(1);
+        _assessmentConsumer.DidNotReceiveWithAnyArgs().GetMySubmissionsAsync();
     }
 }

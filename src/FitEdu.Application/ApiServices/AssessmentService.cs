@@ -38,19 +38,22 @@ public partial class AssessmentService(
         if (categoryId is { } catId)
             query = query.Where(a => a.CategoryId == catId);
 
-        if (!string.IsNullOrWhiteSpace(search))
+        if (LikeSearch.ContainsPattern(search) is { } term)
         {
-            // EF.Functions.Like translates to a sargable LIKE predicate.
+            // EF.Functions.Like translates to a LIKE predicate; the pattern escapes %, _ and [ (P07-16).
             // Explicit ToLower() is dropped — SQL Server's default CI_AS collation
-            // makes LIKE case-insensitive without defeating the index.
-            var term = $"%{search.Trim()}%";
+            // makes LIKE case-insensitive.
+            const string escape = LikeSearch.EscapeCharacter;
             query = query.Where(a =>
-                EF.Functions.Like(a.TitleEn, term) || (a.TitleEl != null && EF.Functions.Like(a.TitleEl, term)) ||
-                (a.DescriptionEn != null && EF.Functions.Like(a.DescriptionEn, term)) ||
-                (a.DescriptionEl != null && EF.Functions.Like(a.DescriptionEl, term)));
+                EF.Functions.Like(a.TitleEn, term, escape) || (a.TitleEl != null && EF.Functions.Like(a.TitleEl, term, escape)) ||
+                (a.DescriptionEn != null && EF.Functions.Like(a.DescriptionEn, term, escape)) ||
+                (a.DescriptionEl != null && EF.Functions.Like(a.DescriptionEl, term, escape)));
         }
 
-        query = query.OrderBy(a => a.TitleEn);
+        // P07-10: the Greek list is in Greek title order (an assessment without a Greek title sorts by its English one).
+        query = isEl
+            ? query.OrderBy(a => a.TitleEl ?? a.TitleEn)
+            : query.OrderBy(a => a.TitleEn);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
@@ -85,6 +88,10 @@ public partial class AssessmentService(
 
         if (assessment == null)
             return ServiceResult<AssessmentDefinitionDto>.NotFound();
+
+        // BIZ-5: a lower tier cannot open it, the same refusal as submitting.
+        if (userStatus.Tier < assessment.RequiredTier)
+            return ServiceResult<AssessmentDefinitionDto>.Forbidden(error: ResourceFormat.Fill(ErrorMessagesRes.AssessmentRequiresTierFormat, TierLabels.Name(assessment.RequiredTier)));
 
         // Resolve dual-language schema to single-language for student view (cache hit likely after list page)
         var resolved = assessment with { SchemaJson = GetCachedResolvedSchema(assessment.Id, assessment.SchemaJson, isEl) };
@@ -158,6 +165,14 @@ public partial class AssessmentService(
 
         return new PagedResult<AssessmentSubmissionDto>(rows, totalCount, page, pageSize, sortBy, sortDir);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetMyCompletedIdsAsync(string userId, CancellationToken cancellationToken = default) =>
+        await db.AssessmentSubmissions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .Select(s => s.AssessmentDefinitionId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
 
     /// Returns cached resolved schema JSON, or computes and caches it on miss.
     /// Key: (assessmentId, "en"|"el"). Every admin change to the definition evicts both keys

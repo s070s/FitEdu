@@ -39,6 +39,9 @@ public sealed class AssessmentSeedDto
     {
         get; init;
     }
+
+    /// <summary>Subscription tier name (Free, Plus, Pro); an unknown value means Free.</summary>
+    public string RequiredTier { get; init; } = "Free";
     public bool IsPublished
     {
         get; init;

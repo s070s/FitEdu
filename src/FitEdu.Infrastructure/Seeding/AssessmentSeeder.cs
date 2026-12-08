@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using FitEdu.Infrastructure.Data;
 using FitEdu.Domain.Entities;
+using FitEdu.Domain.Enums;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using System.Text.Json;
@@ -125,11 +126,24 @@ public static partial class AssessmentSeeder
             DescriptionEn = dto.Description,
             DescriptionEl = dto.DescriptionEl,
             SchemaJson = dto.SchemaJson,
+            RequiredTier = ParseTier(dto.RequiredTier),
             CreatedAt = dto.CreatedAt ?? now,
             UpdatedAt = null,
             IsPublished = dto.IsPublished,
             PublishedAt = dto.IsPublished ? (dto.PublishedAt ?? now) : null
         };
+    }
+
+    /// <summary>
+    /// Parses a tier name case-insensitively, as CourseSeeder does for its tier. Unknown text, and
+    /// numbers that match no tier, mean Free.
+    /// </summary>
+    private static SubscriptionTier ParseTier(string? value)
+    {
+        if (!Enum.TryParse(value, ignoreCase: true, out SubscriptionTier tier))
+            return SubscriptionTier.Free;
+
+        return Enum.IsDefined(tier) ? tier : SubscriptionTier.Free;
     }
 
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.

@@ -119,7 +119,7 @@ public abstract class ApiClientBase
     protected async Task<ApiLookup<T>> GetLookupAsync<T>(string url, CancellationToken ct = default) where T : class
     {
         var lookup = await ExecuteAsync(c => Http.GetAsync(url, c), ReadLookupAsync<T>,
-            retryable: true, fallback: ApiLookup.Failure<T>(), ct, readNotFound: true);
+            retryable: true, fallback: ApiLookup.Failure<T>(), ct, readNotFound: true, readFailure: true);
         return lookup ?? ApiLookup.Failure<T>();
     }
 
@@ -127,6 +127,12 @@ public abstract class ApiClientBase
     {
         if (response.StatusCode == HttpStatusCode.NotFound)
             return ApiLookup.NotFound<T>();
+
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+            return ApiLookup.Forbidden<T>(await ReadProblemDetailAsync(response, ct));
+
+        if (!response.IsSuccessStatusCode)
+            return ApiLookup.Failure<T>();
 
         var item = await response.Content.ReadFromJsonAsync<T>(cancellationToken: ct);
         return item is null ? ApiLookup.Failure<T>() : ApiLookup.Found(item);

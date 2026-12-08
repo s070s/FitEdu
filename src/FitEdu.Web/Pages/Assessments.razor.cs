@@ -79,15 +79,15 @@ public partial class Assessments : IDisposable
     }
 
     /// <summary>
-    /// One page of the member's submissions is enough to mark the cards: the catalogue holds fewer
-    /// self-checks than the largest page the API serves.
+    /// The API lists each self-check the member has sent at least once, however many submissions
+    /// there are, so a long history cannot leave a card unmarked.
     /// </summary>
     private async Task LoadCompletedIdsAsync()
     {
         try
         {
-            var submissions = await AssessmentService.GetMySubmissionsAsync(1, PagingParams.MaxPageSize);
-            _completedIds = submissions?.Items.Select(submission => submission.AssessmentDefinitionId).ToHashSet() ?? [];
+            var completedIds = await AssessmentService.GetMyCompletedIdsAsync();
+            _completedIds = completedIds?.ToHashSet() ?? [];
         }
         catch (Exception ex)
         {

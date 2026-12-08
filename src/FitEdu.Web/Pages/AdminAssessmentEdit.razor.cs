@@ -6,6 +6,7 @@ using FitEdu.Web.Consumers;
 using FitEdu.Web.Shared;
 using FitEdu.Web.Shared.Components.Forms;
 using FitEdu.Application.DTOs;
+using FitEdu.Domain.Enums;
 
 namespace FitEdu.Web.Pages;
 
@@ -37,6 +38,7 @@ public partial class AdminAssessmentEdit
     private string? assessmentDescriptionEl;
     private QuillEditor? descriptionEditorEn;
     private QuillEditor? descriptionEditorEl;
+    private SubscriptionTier assessmentRequiredTier = SubscriptionTier.Free;
     private EditableAssessmentSchema schema = new();
     private HashSet<string> _expandedQuestions = new();
 
@@ -87,6 +89,7 @@ public partial class AdminAssessmentEdit
                 assessmentTitleEl = assessment.TitleEl;
                 assessmentDescriptionEn = assessment.DescriptionEn;
                 assessmentDescriptionEl = assessment.DescriptionEl;
+                assessmentRequiredTier = assessment.RequiredTier;
                 assessmentCategoryId = assessment.CategoryId;
                 creatingNewCategory = false;
                 newCategoryName = null;
@@ -226,7 +229,8 @@ public partial class AdminAssessmentEdit
                 descEl,
                 schemaJson,
                 categoryIdArg,
-                newCategoryNameArg
+                newCategoryNameArg,
+                assessmentRequiredTier
             );
 
             AdminAssessmentDefinitionDto? result;

@@ -17,7 +17,8 @@ public record AssessmentDefinitionDto(
     DateTimeOffset? UpdatedAt,
     DateTimeOffset? PublishedAt,
     Guid? CategoryId = null,
-    string? CategoryName = null
+    string? CategoryName = null,
+    SubscriptionTier RequiredTier = SubscriptionTier.Free
 );
 
 /// <summary>
@@ -37,7 +38,8 @@ public record SaveAssessmentDefinitionRequest(
     // DB-8: matches AssessmentDefinitionConfiguration's column MaxLength(100_000).
     [Required, MaxLength(100_000)] string SchemaJson,
     Guid? CategoryId = null,
-    [MaxLength(100)] string? NewCategoryName = null
+    [MaxLength(100)] string? NewCategoryName = null,
+    [EnumDataType(typeof(SubscriptionTier))] SubscriptionTier RequiredTier = SubscriptionTier.Free
 );
 
 /// <summary>
@@ -56,7 +58,8 @@ public record AdminAssessmentDefinitionDto(
     DateTimeOffset? UpdatedAt,
     DateTimeOffset? PublishedAt,
     Guid? CategoryId = null,
-    string? CategoryNameEn = null
+    string? CategoryNameEn = null,
+    SubscriptionTier RequiredTier = SubscriptionTier.Free
 );
 
 /// <summary>

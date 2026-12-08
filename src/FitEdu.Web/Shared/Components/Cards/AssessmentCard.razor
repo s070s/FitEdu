@@ -14,6 +14,10 @@
                 {
                     <span class="chip chip--teal">@Assessment.CategoryName</span>
                 }
+                @if (Assessment.RequiredTier != SubscriptionTier.Free)
+                {
+                    <span class="tier-badge tier-@Assessment.RequiredTier.ToString().ToLowerInvariant()">@TierLabels.Name(Assessment.RequiredTier)</span>
+                }
                 @if (IsCompleted)
                 {
                     <span class="chip chip--lime">

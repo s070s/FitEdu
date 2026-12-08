@@ -19,4 +19,7 @@ public interface IAssessmentService
         string userId, Guid id, SubmitAssessmentRequest request, CancellationToken cancellationToken = default);
 
     Task<PagedResult<AssessmentSubmissionDto>> GetMySubmissionsAsync(string userId, int page, int pageSize, string sortBy, string sortDir, string lang, CancellationToken cancellationToken = default);
+
+    /// <summary>The ids of the assessments the member has submitted at least once, each once.</summary>
+    Task<IReadOnlyList<Guid>> GetMyCompletedIdsAsync(string userId, CancellationToken cancellationToken = default);
 }
