@@ -112,6 +112,36 @@ public class AssessmentSubmissionSearchExtensionsTests
         string.Join(",", ids.Select(id => id.ToString("N").TrimStart('0'))).ShouldBe(expectedCsv);
     }
 
+    [Theory]
+    [InlineData("asc", "3,1,2")]  // no category first, then "Άλφα" (Zeta), "Βήτα" (Echo)
+    [InlineData("desc", "2,1,3")]
+    public async Task ApplySort_CategoryForGreek_OrdersByTheGreekNameWithEnglishFallback(string sortDir, string expectedCsv)
+    {
+        await using var db = await SeedAsync();
+        var categories = await db.Categories.ToListAsync();
+        categories.Single(c => c.NameEn == "Zeta").NameEl = "Άλφα";
+        categories.Single(c => c.NameEn == "Echo").NameEl = "Βήτα";
+        await db.SaveChangesAsync();
+
+        var ids = await db.AssessmentSubmissions
+            .ApplySort("category", sortDir, isEl: true)
+            .Select(s => s.Id)
+            .ToListAsync();
+
+        string.Join(",", ids.Select(id => id.ToString("N").TrimStart('0'))).ShouldBe(expectedCsv);
+    }
+
+    [Fact]
+    public void ApplySort_CategoryForGreek_TranslatesToSqlServerSql()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer("Server=unused;Database=unused;")
+            .Options;
+        using var db = new ApplicationDbContext(options);
+
+        db.AssessmentSubmissions.ApplySort("category", "asc", isEl: true).ToQueryString().ShouldContain("NameEl");
+    }
+
     [Fact]
     public void ApplySort_TitleForGreek_TranslatesToSqlServerSql()
     {

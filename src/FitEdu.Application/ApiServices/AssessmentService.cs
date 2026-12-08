@@ -121,7 +121,8 @@ public partial class AssessmentService(
             Id = Guid.NewGuid(),
             AssessmentDefinitionId = id,
             UserId = userId,
-            AnswersJson = request.AnswersJson,
+            // P07-10: a choice given as Greek option text is stored as the English option.
+            AnswersJson = AssessmentAnswerRows.ToCanonical(request.AnswersJson, assessment.SchemaJson),
             SummaryJson = request.SummaryJson,
             // P07-4: the answers keep their questions when an admin edits the definition later.
             SchemaSnapshotJson = assessment.SchemaJson,

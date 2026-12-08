@@ -42,7 +42,7 @@ else
             <tr @key="sub.Id">
                 <td data-label="@AdminRes.ColUser">@sub.UserDisplayName</td>
                 <td data-label="@AdminRes.ColEmail">@sub.UserEmail</td>
-                <td data-label="@AdminRes.ColSubmittedAt">@sub.SubmittedAt.LocalDateTime.ToString("g")</td>
+                <td data-label="@AdminRes.ColSubmittedAt">@SiteClock.ToSiteTime(sub.SubmittedAt).ToString("g")</td>
                 <td class="table-actions" data-label="@AdminRes.ColActions">
                     <button class="btn btn-sm btn-outline-primary"
                             aria-expanded="@((expandedSubmissionId == sub.Id).ToString().ToLowerInvariant())"
@@ -56,14 +56,13 @@ else
                 <tr>
                     <td colspan="4">
                         <div class="card card-body">
-                            @{ var parsed = ParseAnswers(sub.AnswersJson); }
-                            @if (parsed.Count > 0)
+                            @if (sub.Answers is { Count: > 0 })
                             {
                                 <dl class="row mb-0">
-                                    @foreach (var kv in parsed)
+                                    @foreach (var row in sub.Answers)
                                     {
-                                        <dt class="col-sm-4">@ResolveLabel(kv.Key)</dt>
-                                        <dd class="col-sm-8">@(string.IsNullOrEmpty(kv.Value) ? "—" : MultiSelectAnswer.ToDisplayText(kv.Value))</dd>
+                                        <dt class="col-sm-4">@row.Label</dt>
+                                        <dd class="col-sm-8">@(string.IsNullOrEmpty(row.Value) ? "—" : MultiSelectAnswer.ToDisplayText(row.Value))</dd>
                                     }
                                 </dl>
                             }

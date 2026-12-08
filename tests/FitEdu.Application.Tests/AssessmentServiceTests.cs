@@ -401,4 +401,40 @@ public class AssessmentServiceTests
         greek.Items.Select(item => item.AssessmentTitle).ShouldBe(["Άλφα", "Ετοιμότητα"]);
         english.Items.Select(item => item.AssessmentTitle).ShouldBe(["Readiness", "Zebra"]);
     }
+
+    // ---- SubmitAssessmentAsync: canonical English options (P07-10) -----------------
+
+    private static async Task<string> StoredAnswersAfterSubmitAsync(string answersJson)
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published(TypedSchemaJson);
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db).SubmitAssessmentAsync(UserId, assessment.Id, new SubmitAssessmentRequest(answersJson, null));
+
+        result.IsSuccess.ShouldBeTrue();
+        return (await db.AssessmentSubmissions.SingleAsync()).AnswersJson;
+    }
+
+    [Fact]
+    public async Task Submit_GreekChoiceAndMultiSelect_StoresTheEnglishOptionsAtTheSameIndex()
+    {
+        var stored = await StoredAnswersAfterSubmitAsync("""{"t":"Ναι","r":"4","c":"Όχι","m":"[\"ψ\",\"χ\"]"}""");
+
+        using var document = JsonDocument.Parse(stored);
+        var root = document.RootElement;
+        root.GetProperty("c").GetString().ShouldBe("No");
+        MultiSelectAnswer.TryParse(root.GetProperty("m").GetString()).ShouldBe(["y", "x"]);
+        root.GetProperty("t").GetString().ShouldBe("Ναι");   // free text is never translated
+        root.GetProperty("r").GetString().ShouldBe("4");
+    }
+
+    [Fact]
+    public async Task Submit_EnglishOptions_AreStoredAsPosted()
+    {
+        const string answers = """{"t":"x","c":"Yes","m":"[\"x\",\"y\"]"}""";
+
+        (await StoredAnswersAfterSubmitAsync(answers)).ShouldBe(answers);
+    }
 }

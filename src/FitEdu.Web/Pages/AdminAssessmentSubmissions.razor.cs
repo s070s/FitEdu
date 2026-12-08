@@ -3,7 +3,7 @@ using FitEdu.Shared.Resources.Messages;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Extensions;
 using FitEdu.Application.DTOs;
-using System.Text.Json;
+using System.Globalization;
 
 namespace FitEdu.Web.Pages;
 
@@ -17,6 +17,7 @@ public partial class AdminAssessmentSubmissions
 
     [Inject] private IAdminAssessmentConsumer AssessmentConsumer { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    [Inject] private ILogger<AdminAssessmentSubmissions> _logger { get; set; } = default!;
 
     private PagedResult<AssessmentSubmissionListItemDto>? _pagedResult;
     private int _page = 1;
@@ -28,29 +29,24 @@ public partial class AdminAssessmentSubmissions
     private Guid? expandedSubmissionId;
     private string? assessmentTitle;
 
-    /// <summary>Maps question id → label from the assessment schema.</summary>
-    private Dictionary<string, string> questionLabels = new();
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
+    private static string CurrentLang =>
+        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "el" ? "el" : "en";
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            // Load the assessment definition once to get schema + title
+            // Load the assessment definition once to get its title
             var definition = await AssessmentConsumer.GetAssessmentAsync(AssessmentId);
 
             if (definition != null)
             {
                 assessmentTitle = AdminText.Pick(definition.TitleEn, definition.TitleEl);
-                BuildQuestionLabels(definition.SchemaJson);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogDefinitionLoadFailed(_logger, ex);
             errorMessage = ErrorMessagesRes.UnexpectedErrorTryAgain;
         }
 
@@ -74,11 +70,12 @@ public partial class AdminAssessmentSubmissions
     {
         try
         {
-            _pagedResult = await AssessmentConsumer.GetSubmissionsAsync(AssessmentId, _page, _pageSize, _sortBy, _sortDir)
+            _pagedResult = await AssessmentConsumer.GetSubmissionsAsync(AssessmentId, _page, _pageSize, _sortBy, _sortDir, CurrentLang)
                 ?? new PagedResult<AssessmentSubmissionListItemDto>([], 0, _page, _pageSize);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogSubmissionsLoadFailed(_logger, ex);
             errorMessage = ErrorMessagesRes.UnexpectedErrorTryAgain;
             _pagedResult = new PagedResult<AssessmentSubmissionListItemDto>([], 0, _page, _pageSize);
         }
@@ -97,41 +94,6 @@ public partial class AdminAssessmentSubmissions
         await LoadSubmissions();
     }
 
-    private void BuildQuestionLabels(string schemaJson)
-    {
-        try
-        {
-            var schema = JsonSerializer.Deserialize<SchemaRoot>(schemaJson, JsonOptions);
-            if (schema?.Questions != null)
-            {
-                foreach (var q in schema.Questions)
-                {
-                    questionLabels[q.Id] = q.Label ?? q.Text ?? q.Id;
-                }
-            }
-        }
-        catch
-        {
-            // Schema could not be parsed; labels will fall back to question IDs
-        }
-    }
-
-    private string ResolveLabel(string questionId)
-        => questionLabels.TryGetValue(questionId, out var label) ? label : questionId;
-
-    private static Dictionary<string, string> ParseAnswers(string answersJson)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<Dictionary<string, string>>(answersJson, JsonOptions)
-                   ?? new();
-        }
-        catch
-        {
-            return new();
-        }
-    }
-
     private void ToggleAnswers(Guid submissionId)
     {
         expandedSubmissionId = expandedSubmissionId == submissionId ? null : submissionId;
@@ -142,21 +104,10 @@ public partial class AdminAssessmentSubmissions
         Nav.NavigateTo("/admin/assessments");
     }
 
-    private sealed class SchemaRoot
-    {
-        public List<SchemaQuestion> Questions { get; set; } = new();
-    }
+    // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error loading the assessment definition for its submissions page.")]
+    private static partial void LogDefinitionLoadFailed(ILogger logger, Exception exception);
 
-    private sealed class SchemaQuestion
-    {
-        public string Id { get; set; } = string.Empty;
-        public string? Text
-        {
-            get; set;
-        }
-        public string? Label
-        {
-            get; set;
-        }
-    }
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error loading assessment submissions.")]
+    private static partial void LogSubmissionsLoadFailed(ILogger logger, Exception exception);
 }

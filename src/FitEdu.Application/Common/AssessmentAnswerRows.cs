@@ -1,4 +1,6 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 using FitEdu.Application.DTOs;
 
 namespace FitEdu.Application.Common;
@@ -12,6 +14,12 @@ public static class AssessmentAnswerRows
 {
     /// <summary>Joins the ticked options of a multi-select answer.</summary>
     public const string MultiSelectSeparator = ", ";
+
+    // Keeps Greek text readable in the stored answers instead of escaped code points.
+    private static readonly JsonSerializerOptions StoreOptions = new()
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+    };
 
     /// <summary>
     /// The rows for <paramref name="answersJson"/>: first the answers of the schema's questions in schema order,
@@ -42,6 +50,46 @@ public static class AssessmentAnswerRows
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// The answers as they are stored (P07-10): a single-choice or multi-select answer given as Greek option
+    /// text becomes the English option at the same index, so one option reads the same whatever language the
+    /// member answered in. Other answers, and a schema or answers that cannot be read, stay as posted.
+    /// </summary>
+    public static string ToCanonical(string answersJson, string? schemaJson)
+    {
+        var answers = ReadAnswers(answersJson);
+        if (answers.Count == 0 || !AssessmentSchemaQuestions.TryRead(schemaJson, out var questions))
+            return answersJson;
+
+        var questionById = new Dictionary<string, AssessmentQuestion>(StringComparer.Ordinal);
+        foreach (var question in questions.Where(question => !string.IsNullOrWhiteSpace(question.Id)))
+            questionById.TryAdd(question.Id, question);
+
+        var canonical = new Dictionary<string, string>(StringComparer.Ordinal);
+        var changed = false;
+        foreach (var (questionId, value) in answers)
+        {
+            var stored = questionById.TryGetValue(questionId, out var question) ? ToEnglishOptions(question, value) : value;
+            changed |= stored != value;
+            canonical[questionId] = stored;
+        }
+
+        return changed ? JsonSerializer.Serialize(canonical, StoreOptions) : answersJson;
+    }
+
+    private static string ToEnglishOptions(AssessmentQuestion question, string value)
+    {
+        if (AssessmentQuestionKinds.IsSingleChoice(question.Type))
+            return InReaderLanguage(question, value, isEl: false);
+
+        var ticked = AssessmentQuestionKinds.IsMultiSelect(question.Type) ? MultiSelectAnswer.TryParse(value) : null;
+        if (ticked is null)
+            return value;
+
+        var english = ticked.Select(option => InReaderLanguage(question, option, isEl: false)).ToList();
+        return english.SequenceEqual(ticked) ? value : MultiSelectAnswer.Serialize(english);
     }
 
     private static string DisplayValue(AssessmentQuestion question, string value, bool isEl)

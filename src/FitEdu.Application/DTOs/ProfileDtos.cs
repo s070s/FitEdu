@@ -86,7 +86,8 @@ public record AssessmentSubmissionExportDto(
     string AssessmentTitle,
     string AnswersJson,
     string? SummaryJson,
-    DateTimeOffset SubmittedAt
+    DateTimeOffset SubmittedAt,
+    IReadOnlyList<AssessmentAnswerRowDto>? Answers = null
 );
 
 public record CertificateExportDto(

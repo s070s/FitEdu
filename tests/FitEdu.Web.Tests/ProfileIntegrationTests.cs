@@ -135,6 +135,41 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
     }
 
     [Fact]
+    public async Task ExportMyData_AssessmentAnswersCarryLabelsInThePreferredLanguage()
+    {
+        // P07-19: the export showed raw question ids under the English title.
+        var (client, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == userId);
+            user.PreferredLanguage = UserLanguage.Greek;
+            var assessment = new AssessmentDefinition
+            {
+                Id = Guid.NewGuid(), Key = $"export-labels-{Guid.NewGuid():N}",
+                TitleEn = "Sleep check", TitleEl = "Έλεγχος ύπνου",
+                SchemaJson = """{"sections":[{"questions":[{"id":"q1","type":"choice","label":"Hours","labelEl":"Ώρες","options":["Few","Many"],"optionsEl":["Λίγες","Πολλές"]}]}]}"""
+            };
+            db.AssessmentDefinitions.Add(assessment);
+            db.AssessmentSubmissions.Add(new AssessmentSubmission
+            {
+                Id = Guid.NewGuid(), UserId = userId, AssessmentDefinitionId = assessment.Id,
+                AnswersJson = """{"q1":"Many"}"""
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var export = await client.GetFromJsonAsync<MyDataExportDto>("/api/profile/export");
+
+        var submission = export!.AssessmentSubmissions.Single();
+        submission.AssessmentTitle.ShouldBe("Έλεγχος ύπνου");
+        var row = submission.Answers.ShouldNotBeNull().ShouldHaveSingleItem();
+        row.Label.ShouldBe("Ώρες");
+        row.Value.ShouldBe("Πολλές");
+        submission.AnswersJson.ShouldBe("""{"q1":"Many"}""");
+    }
+
+    [Fact]
     public async Task ChangePassword_ExceedsPerUserRateLimit_Returns429()
     {
         // SEC-3: change-password had no back-pressure at all. The limiter counts every request

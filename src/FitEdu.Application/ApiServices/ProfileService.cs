@@ -140,13 +140,26 @@ public partial class ProfileService(
             .Select(e => new EnrollmentExportDto(e.Course.TitleEn, e.EnrolledAt, e.Status.ToString(), e.CompletedAt))
             .ToListAsync(cancellationToken);
 
-        var submissions = await db.AssessmentSubmissions
+        // P07-19: the answers come with their question labels, in the member's language, from the schema they answered.
+        var isEl = Localized.IsEl(user.PreferredLanguage);
+        var submissionRows = await db.AssessmentSubmissions
             .AsNoTracking()
-            .Include(s => s.AssessmentDefinition)
             .Where(s => s.UserId == userId)
-            .Select(s => new AssessmentSubmissionExportDto(
-                s.AssessmentDefinition.TitleEn, s.AnswersJson, s.SummaryJson, s.SubmittedAt))
+            .Select(s => new
+            {
+                s.AssessmentDefinition.TitleEn,
+                s.AssessmentDefinition.TitleEl,
+                s.AnswersJson,
+                s.SummaryJson,
+                s.SubmittedAt,
+                SchemaJson = s.SchemaSnapshotJson ?? s.AssessmentDefinition.SchemaJson
+            })
             .ToListAsync(cancellationToken);
+        var submissions = submissionRows
+            .Select(s => new AssessmentSubmissionExportDto(
+                Localized.Pick(isEl, s.TitleEn, s.TitleEl), s.AnswersJson, s.SummaryJson, s.SubmittedAt,
+                AssessmentAnswerRows.Build(s.AnswersJson, s.SchemaJson, isEl)))
+            .ToList();
 
         var certificates = await db.Certificates
             .AsNoTracking()

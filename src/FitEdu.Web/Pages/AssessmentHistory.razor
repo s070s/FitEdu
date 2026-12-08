@@ -101,14 +101,13 @@
         {
             <p><strong>@AssessmentRes.SubmittedLabel</strong> @SiteClock.ToSiteTime(selectedSubmission.SubmittedAt).ToString("g")</p>
             <h6>@AssessmentRes.YourAnswers</h6>
-            var parsed = ParseAnswers(selectedSubmission.AnswersJson);
-            @if (parsed.Count > 0)
+            @if (selectedSubmission.Answers is { Count: > 0 })
             {
                 <dl class="row mb-0">
-                    @foreach (var kv in parsed)
+                    @foreach (var row in selectedSubmission.Answers)
                     {
-                        <dt class="col-sm-5 text-truncate">@ResolveLabel(selectedSubmission.AssessmentDefinitionId, kv.Key)</dt>
-                        <dd class="col-sm-7">@(string.IsNullOrEmpty(kv.Value) ? "—" : MultiSelectAnswer.ToDisplayText(kv.Value))</dd>
+                        <dt class="col-sm-5 text-truncate">@row.Label</dt>
+                        <dd class="col-sm-7">@(string.IsNullOrEmpty(row.Value) ? "—" : MultiSelectAnswer.ToDisplayText(row.Value))</dd>
                     }
                 </dl>
             }
