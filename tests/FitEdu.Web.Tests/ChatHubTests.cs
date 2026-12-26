@@ -231,7 +231,7 @@ public class ChatHubTests
         await h.Hub.SendMessage(conv.Id, "hello");
 
         await h.Notifications.Received(1).DispatchAsync(
-            Other, NotificationType.ChatMessage, "ChatMessageReceived", Arg.Any<IReadOnlyList<string>>(), "/chat", Arg.Any<CancellationToken>());
+            Other, NotificationType.ChatMessage, "ChatMessageReceived", Arg.Is<IReadOnlyList<string>>(args => args.Count == 2 && args[1] == Me), "/chat", Arg.Any<CancellationToken>());
     }
 
     [Fact]

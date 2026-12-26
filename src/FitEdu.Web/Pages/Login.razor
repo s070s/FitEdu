@@ -7,6 +7,11 @@
         @* Both regions are always on the page, empty until needed: a screen reader announces text that
            appears in a region that was already there, not a new alert that is added whole. *@
         <div role="status">
+            @if (PasswordChanged)
+            {
+                <div class="alert alert-success">@ProfileRes.PasswordChangedLogIn</div>
+            }
+
             @if (unconfirmedEmailPending)
             {
                 <div class="alert alert-warning">

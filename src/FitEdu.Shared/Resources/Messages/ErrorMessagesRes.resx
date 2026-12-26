@@ -441,4 +441,7 @@
   <data name="NotWhileImpersonating" xml:space="preserve">
     <value>You can't do this while logged in as another user.</value>
   </data>
+  <data name="AdminAccountsCannotBeDeleted" xml:space="preserve">
+    <value>Admin accounts can't be deleted.</value>
+  </data>
 </root>

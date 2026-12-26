@@ -469,7 +469,7 @@ public class ProfilePageTests : BunitContext
 
         SubmitPasswords(page, "NewPassword1!");
 
-        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/login");
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/login?passwordChanged=true");
     }
 
     [Fact]
@@ -480,6 +480,8 @@ public class ProfilePageTests : BunitContext
         var page = RenderLoaded();
 
         page.WaitForAssertion(() => page.Find(".alert-success").TextContent.ShouldContain(ProfileRes.PasswordChangedSuccess));
+        // The address no longer says so: a reload or a language switch must not show the message again.
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/profile");
     }
 
     [Fact]

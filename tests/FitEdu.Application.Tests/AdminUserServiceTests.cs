@@ -187,6 +187,34 @@ public class AdminUserServiceTests
     }
 
     [Fact]
+    public async Task DeleteUser_RemovesTheNotificationsThatCarryTheirNameFromOtherInboxes()
+    {
+        await using var db = DbContextFactory.CreateSqlite();
+        db.Users.AddRange(NewUser("member"), NewUser("friend"), NewUser("other"));
+        db.ChatConversations.AddRange(
+            new ChatConversation { Id = Guid.NewGuid(), CreatorId = "member", ParticipantId = "friend" },
+            new ChatConversation { Id = Guid.NewGuid(), CreatorId = "other", ParticipantId = "friend" });
+        await db.SaveChangesAsync();
+        var member = db.Users.Single(u => u.Id == "member");
+        Notification MessageFrom(params string[] args) => new()
+        {
+            UserId = "friend",
+            Type = NotificationType.ChatMessage,
+            TitleKey = "ChatMessageReceived",
+            BodyArgsJson = System.Text.Json.JsonSerializer.Serialize(args)
+        };
+        var fromOther = MessageFrom("Someone Else", "other");
+        db.Notifications.AddRange(MessageFrom("An Earlier Name", "member"), MessageFrom($"{member.FirstName} {member.LastName}"), fromOther);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var result = await NewService(db, UserManagerOver(db)).DeleteUserAsync("member");
+
+        result.IsSuccess.ShouldBeTrue();
+        (await db.Notifications.AsNoTracking().SingleAsync()).Id.ShouldBe(fromOther.Id);
+    }
+
+    [Fact]
     public async Task DeleteUser_OwnAccount_LogsASelfErasureNotAnAdminAction()
     {
         await using var db = DbContextFactory.CreateSqlite();

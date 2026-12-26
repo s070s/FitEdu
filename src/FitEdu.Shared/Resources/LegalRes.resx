@@ -83,7 +83,7 @@
     <value>Why we process your data</value>
   </data>
   <data name="PrivacyPurposeBody" xml:space="preserve">
-    <value>We use your data to run your account, deliver the programmes, workouts and self-assessments you sign up for, track your progress and issue certificates, run chat, video calls and live classes, and manage your subscription. The lawful basis is the performance of our agreement with you and, for the health-related self-assessment answers described below, your explicit consent.</value>
+    <value>We use your data to run your account, deliver the programmes, workouts and self-assessments you sign up for, track your progress and issue certificates, run chat, video calls and live classes, and manage your subscription. The lawful basis is the performance of our agreement with you and, for the health-related self-assessment answers described below, your explicit consent. Our emails to you go through an email delivery service, which receives your email address and the message.</value>
   </data>
   <data name="PrivacySpecialTitle" xml:space="preserve">
     <value>Health-related self-assessment data</value>
@@ -95,7 +95,7 @@
     <value>How long we keep your data</value>
   </data>
   <data name="PrivacyRetentionBody" xml:space="preserve">
-    <value>We keep your data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages and call history. Billing records are the exception: tax rules require us to keep them for five full years after the end of the year they belong to, so we detach them from you (they hold no name or email) and delete them after that. The log of administrator actions keeps only an account number. Because FitEdu is a student project, the database may also be reset from time to time.</value>
+    <value>We keep your data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages and call history. Billing records are the exception: tax rules require us to keep them for five full years after the end of the year they belong to, so we detach them from you (they hold no name or email) and delete them after that. The log of administrator actions and our technical logs can still hold your account number, but not your name or email. Because FitEdu is a student project, the database may also be reset from time to time.</value>
   </data>
   <data name="PrivacyRightsTitle" xml:space="preserve">
     <value>Your rights</value>

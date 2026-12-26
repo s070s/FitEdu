@@ -3,8 +3,8 @@ using FitEdu.Domain.Identity;
 
 namespace FitEdu.Application.Common;
 
-/// <summary>What the password check of an unconfirmed account found.</summary>
-public enum UnconfirmedPasswordOutcome
+/// <summary>What <see cref="AccountPasswordCheck"/> found.</summary>
+public enum AccountPasswordOutcome
 {
     WrongPassword,
     RightPassword,
@@ -12,22 +12,22 @@ public enum UnconfirmedPasswordOutcome
 }
 
 /// <summary>
-/// The password check for an account whose email is not confirmed. The sign-in manager refuses such an
-/// account before it looks at the password, so its lockout never counts; this check does the same
-/// lockout steps as <c>CheckPasswordSignInAsync(lockoutOnFailure: true)</c> for a confirmed account:
+/// A password check outside the sign-in manager: for an account whose email is not confirmed (the sign-in
+/// manager refuses it before it looks at the password, so its lockout never counts) and for a signed-in
+/// member who confirms their current password. It does the same lockout steps as <c>CheckPasswordSignInAsync(lockoutOnFailure: true)</c> for a confirmed account:
 /// a locked-out account is refused before the password is checked, a wrong password counts as a
-/// failed attempt (so guessing at an unconfirmed account ends in a lockout too), and a right password
+/// failed attempt (so guessing here ends in a lockout too), and a right password
 /// resets the count.
 /// </summary>
-public static class UnconfirmedAccountPasswordCheck
+public static class AccountPasswordCheck
 {
-    public static async Task<UnconfirmedPasswordOutcome> RunAsync(
+    public static async Task<AccountPasswordOutcome> RunAsync(
         UserManager<ApplicationUser> userManager,
         ApplicationUser user,
         string password)
     {
         if (await userManager.IsLockedOutAsync(user))
-            return UnconfirmedPasswordOutcome.LockedOut;
+            return AccountPasswordOutcome.LockedOut;
 
         var passwordIsRight = await userManager.CheckPasswordAsync(user, password);
         var lockoutApplies = userManager.SupportsUserLockout && await userManager.GetLockoutEnabledAsync(user);
@@ -37,15 +37,15 @@ public static class UnconfirmedAccountPasswordCheck
             // Like the sign-in manager for a confirmed account: a right password clears the earlier wrong guesses.
             if (lockoutApplies)
                 await userManager.ResetAccessFailedCountAsync(user);
-            return UnconfirmedPasswordOutcome.RightPassword;
+            return AccountPasswordOutcome.RightPassword;
         }
 
         if (!lockoutApplies)
-            return UnconfirmedPasswordOutcome.WrongPassword;
+            return AccountPasswordOutcome.WrongPassword;
 
         await userManager.AccessFailedAsync(user);
         return await userManager.IsLockedOutAsync(user)
-            ? UnconfirmedPasswordOutcome.LockedOut
-            : UnconfirmedPasswordOutcome.WrongPassword;
+            ? AccountPasswordOutcome.LockedOut
+            : AccountPasswordOutcome.WrongPassword;
     }
 }

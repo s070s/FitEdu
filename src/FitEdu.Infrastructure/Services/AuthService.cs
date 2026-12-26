@@ -120,11 +120,11 @@ public partial class AuthService : IAuthService
         // accounts. (CheckPasswordSignInAsync refuses an unconfirmed account before it hashes anything.)
         if (!await _userManager.IsEmailConfirmedAsync(user))
         {
-            var outcome = await UnconfirmedAccountPasswordCheck.RunAsync(_userManager, user, request.Password);
+            var outcome = await AccountPasswordCheck.RunAsync(_userManager, user, request.Password);
             return outcome switch
             {
-                UnconfirmedPasswordOutcome.RightPassword => Refusal(ErrorMessagesRes.EmailNotConfirmedError, AuthFailure.EmailNotConfirmed),
-                UnconfirmedPasswordOutcome.LockedOut => Refusal(ErrorMessagesRes.AccountLocked, AuthFailure.AccountLocked),
+                AccountPasswordOutcome.RightPassword => Refusal(ErrorMessagesRes.EmailNotConfirmedError, AuthFailure.EmailNotConfirmed),
+                AccountPasswordOutcome.LockedOut => Refusal(ErrorMessagesRes.AccountLocked, AuthFailure.AccountLocked),
                 _ => Refusal(ErrorMessagesRes.InvalidCredentials, AuthFailure.InvalidCredentials)
             };
         }

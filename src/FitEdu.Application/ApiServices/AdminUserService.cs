@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -229,7 +230,7 @@ public partial class AdminUserService(
             return ServiceResult<string>.NotFound(error: "User not found.");
 
         if (await userManager.IsInRoleAsync(user, RoleNames.Admin))
-            return ServiceResult<string>.BadRequest(error: "Admin accounts cannot be deleted.");
+            return ServiceResult<string>.BadRequest(error: ErrorMessagesRes.AdminAccountsCannotBeDeleted);
 
         // Chat and call history rows reference the user with Restrict FKs, so a bare
         // Identity delete throws for any user who ever chatted or joined a call.
@@ -277,6 +278,15 @@ public partial class AdminUserService(
             .Where(e => e.UserId == userId)
             .ToListAsync(cancellationToken);
 
+        // The "new message" notifications in the other members' inboxes carry this member's name.
+        var chatPartnerIds = conversations.Select(c => c.CreatorId == userId ? c.ParticipantId : c.CreatorId).ToList();
+        var nameOnlyArgs = JsonSerializer.Serialize(new[] { $"{user.FirstName} {user.LastName}".Trim() });
+        var chatNotifications = await context.Notifications
+            .Where(n => chatPartnerIds.Contains(n.UserId) && n.Type == NotificationType.ChatMessage && n.BodyArgsJson != null
+                && (n.BodyArgsJson.Contains(userId) || n.BodyArgsJson == nameOnlyArgs)) // rows from before the id was stored
+            .ToListAsync(cancellationToken);
+
+        context.Notifications.RemoveRange(chatNotifications);
         context.ChatMessages.RemoveRange(messages);
         context.ChatConversations.RemoveRange(conversations);
         context.CallParticipants.RemoveRange(callParticipants);

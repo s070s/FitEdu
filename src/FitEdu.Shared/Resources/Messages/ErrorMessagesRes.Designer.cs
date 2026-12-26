@@ -1031,5 +1031,14 @@ namespace FitEdu.Shared.Resources.Messages {
                 return ResourceManager.GetString("NotWhileImpersonating", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Admin accounts can't be deleted..
+        /// </summary>
+        public static string AdminAccountsCannotBeDeleted {
+            get {
+                return ResourceManager.GetString("AdminAccountsCannotBeDeleted", resourceCulture);
+            }
+        }
     }
 }

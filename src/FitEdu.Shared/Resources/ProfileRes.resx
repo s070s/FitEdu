@@ -180,4 +180,7 @@
 	<data name="DeleteAccountPasswordRequired" xml:space="preserve">
 		<value>Enter your current password to delete your account.</value>
 	</data>
+	<data name="PasswordChangedLogIn" xml:space="preserve">
+		<value>Password changed. Log in with your new password.</value>
+	</data>
 </root>

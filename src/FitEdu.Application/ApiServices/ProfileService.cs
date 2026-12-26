@@ -106,25 +106,23 @@ public partial class ProfileService(
         return await fileStorage.GetFileAsync(user.AvatarPath);
     }
 
-    public async Task<ServiceResult<bool>> ChangePasswordAsync(
-        string userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
+    public async Task<ServiceResult<bool>> ChangePasswordAsync(string userId, ChangePasswordRequest request)
     {
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
             return ServiceResult<bool>.NotFound();
 
+        if (await CurrentPasswordRefusalAsync(user, request.CurrentPassword) is { } refusal)
+            return ServiceResult<bool>.BadRequest(error: refusal);
+
         var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
-        {
-            var isWrongPassword = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch));
-            return ServiceResult<bool>.BadRequest(error: isWrongPassword
-                ? ErrorMessagesRes.CurrentPasswordIncorrect
-                : string.Join(" ", result.Errors.Select(e => e.Description)));
-        }
+            return ServiceResult<bool>.BadRequest(error: string.Join(" ", result.Errors.Select(e => e.Description)));
 
         // The change rotated the security stamp, so every signed-in cookie and access token stops working. The
-        // refresh tokens and the open live connections end with them, as after an admin's password reset.
-        await RefreshTokenRevocation.RevokeActiveTokensAsync(db, userId, cancellationToken);
+        // refresh tokens and the open live connections end with them, as after an admin's password reset. The
+        // password is already saved, so a caller who goes away now must not stop this.
+        await RefreshTokenRevocation.RevokeActiveTokensAsync(db, userId, CancellationToken.None);
         liveConnectionCloser.CloseAll(userId);
 
         LogPasswordChanged(logger, userId);
@@ -137,9 +135,21 @@ public partial class ProfileService(
         if (user is null)
             return ServiceResult<bool>.NotFound();
 
-        return await userManager.CheckPasswordAsync(user, currentPassword)
-            ? ServiceResult<bool>.Ok(true)
-            : ServiceResult<bool>.BadRequest(error: ErrorMessagesRes.CurrentPasswordIncorrect);
+        return await CurrentPasswordRefusalAsync(user, currentPassword) is { } refusal
+            ? ServiceResult<bool>.BadRequest(error: refusal)
+            : ServiceResult<bool>.Ok(true);
+    }
+
+    // Counts wrong guesses towards the same lockout as the log-in page, so a stolen session cannot be used to
+    // guess the password. Null when the password is right.
+    private async Task<string?> CurrentPasswordRefusalAsync(ApplicationUser user, string currentPassword)
+    {
+        var outcome = await AccountPasswordCheck.RunAsync(userManager, user, currentPassword);
+        if (outcome == AccountPasswordOutcome.RightPassword)
+            return null;
+
+        LogCurrentPasswordRefused(logger, user.Id, outcome);
+        return outcome == AccountPasswordOutcome.LockedOut ? ErrorMessagesRes.AccountLocked : ErrorMessagesRes.CurrentPasswordIncorrect;
     }
 
     public async Task<MyDataExportDto?> ExportMyDataAsync(string userId, CancellationToken cancellationToken = default)
@@ -192,7 +202,9 @@ public partial class ProfileService(
 
     private async Task<List<EnrollmentExportDto>> ExportEnrollmentsAsync(string userId, bool isEl, CancellationToken cancellationToken)
     {
+        // Also the programmes an admin has deleted since: the member's own row is still stored.
         var rows = await db.Enrollments
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(e => e.UserId == userId)
             .Select(e => new { e.Course.TitleEn, e.Course.TitleEl, e.EnrolledAt, e.Status, e.CompletedAt })
@@ -248,7 +260,9 @@ public partial class ProfileService(
 
     private async Task<List<LessonCompletionExportDto>> ExportLessonCompletionsAsync(string userId, bool isEl, CancellationToken cancellationToken)
     {
+        // Also the workouts an admin has deleted since, as for the programmes.
         var rows = await db.LessonCompletions
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(c => c.UserId == userId)
             .OrderBy(c => c.CompletedAt)
@@ -263,6 +277,7 @@ public partial class ProfileService(
     {
         // The programme of a review can be gone; the review is still the member's.
         var rows = await db.CourseReviews
+            .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(r => r.UserId == userId)
             .Select(r => new
@@ -409,6 +424,9 @@ public partial class ProfileService(
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to persist avatar path for user {UserId}: {Errors}")]
     private static partial void LogAvatarPathPersistFailed(ILogger logger, string userId, string errors);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "User {UserId} gave a current password that was refused ({Outcome}).")]
+    private static partial void LogCurrentPasswordRefused(ILogger logger, string userId, AccountPasswordOutcome outcome);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} changed their own password; their other sessions were ended")]
     private static partial void LogPasswordChanged(ILogger logger, string userId);

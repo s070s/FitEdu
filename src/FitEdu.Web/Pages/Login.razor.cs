@@ -18,6 +18,9 @@ public partial class Login
     /// <summary>Where to go after signing in, e.g. the programme a guest was looking at.</summary>
     [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
 
+    /// <summary>The member just changed their password and could not be signed in again automatically.</summary>
+    [SupplyParameterFromQuery] public bool PasswordChanged { get; set; }
+
     private LoginRequestDto loginRequest = new();
     private string? errorMessage;
     private string? resendMessage;

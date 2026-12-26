@@ -20,7 +20,7 @@ public interface IProfileService
     /// Changes the password and ends every session of the member: refresh tokens are revoked, open live
     /// connections are closed and signed-in cookies stop working, so the caller has to sign in again.
     /// </summary>
-    Task<ServiceResult<bool>> ChangePasswordAsync(string userId, ChangePasswordRequest request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<bool>> ChangePasswordAsync(string userId, ChangePasswordRequest request);
 
     /// <summary>Checks the member's current password before an action that cannot be undone.</summary>
     Task<ServiceResult<bool>> ConfirmPasswordAsync(string userId, string currentPassword);

@@ -17,6 +17,10 @@ public static class UserClaimsBuilder
     /// <summary>Claim carrying the admin's id while that admin impersonates this user.</summary>
     public const string ImpersonatedByClaim = "impersonatedBy";
 
+    private const string FirstNameClaim = "firstName";
+
+    private const string LastNameClaim = "lastName";
+
     /// <summary>
     /// Claim carrying the user's security stamp at sign-in; the cookie and bearer-token checks compare it
     /// with the stored stamp, so a password reset or forced sign-out ends the session.
@@ -34,8 +38,8 @@ public static class UserClaimsBuilder
         {
             new(ClaimTypes.NameIdentifier, user.Id),
             new(ClaimTypes.Email, user.Email!),
-            new("firstName", user.FirstName),
-            new("lastName", user.LastName),
+            new(FirstNameClaim, user.FirstName),
+            new(LastNameClaim, user.LastName),
             new(SecurityStampClaim, user.SecurityStamp ?? string.Empty)
         };
 
@@ -45,5 +49,25 @@ public static class UserClaimsBuilder
             claims.Add(new Claim(ImpersonatedByClaim, adminBackupId));
 
         return claims;
+    }
+
+    /// <summary>
+    /// The principal with the account's present first and last name, or null when it already carries them.
+    /// Every other claim stays as it was at sign-in.
+    /// </summary>
+    public static ClaimsPrincipal? WithCurrentName(ClaimsPrincipal principal, ApplicationUser user)
+    {
+        if (principal.FindFirstValue(FirstNameClaim) == user.FirstName && principal.FindFirstValue(LastNameClaim) == user.LastName)
+            return null;
+
+        var renamed = principal.Clone();
+        if (renamed.Identity is not ClaimsIdentity identity)
+            return null;
+
+        foreach (var claim in identity.FindAll(claim => claim.Type is FirstNameClaim or LastNameClaim).ToList())
+            identity.RemoveClaim(claim);
+        identity.AddClaim(new Claim(FirstNameClaim, user.FirstName));
+        identity.AddClaim(new Claim(LastNameClaim, user.LastName));
+        return renamed;
     }
 }

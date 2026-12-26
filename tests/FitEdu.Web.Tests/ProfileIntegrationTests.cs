@@ -256,6 +256,22 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
     }
 
     [Fact]
+    public async Task CurrentPassword_GuessedTooOften_LocksTheAccountLikeTheLogInPage()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+        for (var guess = 0; guess < 5; guess++)
+            await DeleteAccountAsync(client, "Wrong-Pass-1!");
+
+        var delete = await DeleteAccountAsync(client, CustomWebAppFactory.TestPassword);
+        var change = await client.PostAsJsonAsync("/api/profile/change-password",
+            new ChangePasswordRequest(CustomWebAppFactory.TestPassword, "New-Pass-1!"));
+
+        (await delete.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.ShouldBe(ErrorMessagesRes.AccountLocked);
+        (await change.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.ShouldBe(ErrorMessagesRes.AccountLocked);
+        (await client.GetAsync("/api/profile")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task ImpersonatingAdmin_CannotExportChangeThePasswordOrDelete()
     {
         // P08-7: an admin logged in as a member could download everything, take the account over or erase it.

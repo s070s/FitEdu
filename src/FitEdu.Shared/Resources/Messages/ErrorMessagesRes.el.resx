@@ -441,4 +441,7 @@
   <data name="NotWhileImpersonating" xml:space="preserve">
     <value>Αυτό δεν γίνεται όσο ισχύει η σύνδεση ως χρήστης.</value>
   </data>
+  <data name="AdminAccountsCannotBeDeleted" xml:space="preserve">
+    <value>Οι λογαριασμοί διαχειριστή δεν διαγράφονται.</value>
+  </data>
 </root>

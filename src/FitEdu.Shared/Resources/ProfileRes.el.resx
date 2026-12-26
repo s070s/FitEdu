@@ -180,4 +180,7 @@
 	<data name="DeleteAccountPasswordRequired" xml:space="preserve">
 		<value>Συμπλήρωσε τον τρέχοντα κωδικό σου για να διαγραφεί ο λογαριασμός σου.</value>
 	</data>
+	<data name="PasswordChangedLogIn" xml:space="preserve">
+		<value>Ο κωδικός πρόσβασης άλλαξε. Συνδέσου με τον νέο κωδικό.</value>
+	</data>
 </root>

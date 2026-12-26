@@ -92,7 +92,7 @@ public class ProfileController(
     [EnableRateLimiting("sensitive")]
     public async Task<ActionResult<bool>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await profileService.ChangePasswordAsync(UserId, request, cancellationToken);
+        var result = await profileService.ChangePasswordAsync(UserId, request);
         return result.ToActionResult(this);
     }
 

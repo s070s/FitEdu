@@ -141,6 +141,14 @@ public static class AuthenticationSetupExtensions
                     context.RejectPrincipal();
                     await context.HttpContext.SignOutAsync(
                         CookieAuthenticationDefaults.AuthenticationScheme);
+                    return;
+                }
+
+                // A corrected name (profile page) reaches the greeting and the chat without a new log-in.
+                if (UserClaimsBuilder.WithCurrentName(context.Principal!, user) is { } renamed)
+                {
+                    context.ReplacePrincipal(renamed);
+                    context.ShouldRenew = true;
                 }
             };
         })

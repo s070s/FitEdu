@@ -52,6 +52,34 @@ public class SqliteRelationalIntegrationTests
     };
 
     [Fact]
+    public async Task ExportMyData_KeepsTheRowsOfADeletedProgramme_AndCarriesThePhoto()
+    {
+        var (client, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        var png = UploadSamples.Png();
+        (await client.PostAsync("/api/profile/avatar", UploadSamples.Multipart(png, "image/png"))).EnsureSuccessStatusCode();
+        await _factory.SeedAsync(async db =>
+        {
+            var course = new Course { Id = Guid.NewGuid(), TitleEn = "Retired plan", IsPublished = true, IsDeleted = true };
+            var module = new Module { Id = Guid.NewGuid(), TitleEn = "Week 1", SortOrder = 1, CourseId = course.Id, IsDeleted = true };
+            var lesson = new Lesson { Id = Guid.NewGuid(), TitleEn = "Retired workout", SortOrder = 1, IsDeleted = true };
+            module.Lessons.Add(lesson);
+            course.Modules.Add(module);
+            db.Courses.Add(course);
+            db.Enrollments.Add(NewEnrollment(userId, course.Id));
+            db.LessonCompletions.Add(new LessonCompletion { UserId = userId, LessonId = lesson.Id });
+            db.CourseReviews.Add(new CourseReview { UserId = userId, CourseId = course.Id, Rating = 4, Body = "Good plan" });
+            await db.SaveChangesAsync();
+        });
+
+        var export = (await client.GetFromJsonAsync<MyDataExportDto>("/api/profile/export"))!;
+
+        export.Enrollments.Single().CourseTitle.ShouldBe("Retired plan");
+        export.LessonCompletions.Single().LessonTitle.ShouldBe("Retired workout");
+        export.Reviews.Single().CourseTitle.ShouldBe("Retired plan");
+        export.ProfilePhoto!.Data.ShouldBe(png);
+    }
+
+    [Fact]
     public async Task Enrollment_DuplicateUserCourse_ViolatesUniqueIndex()
     {
         var (userId, courseId) = await SeedUserAndCourseAsync();

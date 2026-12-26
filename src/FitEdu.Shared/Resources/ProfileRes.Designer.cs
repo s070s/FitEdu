@@ -482,5 +482,14 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("DeleteAccountPasswordRequired", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Password changed. Log in with your new password..
+        /// </summary>
+        public static string PasswordChangedLogIn {
+            get {
+                return ResourceManager.GetString("PasswordChangedLogIn", resourceCulture);
+            }
+        }
     }
 }

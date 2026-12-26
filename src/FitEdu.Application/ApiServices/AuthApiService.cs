@@ -263,9 +263,9 @@ public partial class AuthApiService(
         // the lockout then match those of a confirmed account.
         if (!await userManager.IsEmailConfirmedAsync(user))
         {
-            var outcome = await UnconfirmedAccountPasswordCheck.RunAsync(userManager, user, request.Password);
+            var outcome = await AccountPasswordCheck.RunAsync(userManager, user, request.Password);
             LogLoginUnconfirmedEmail(logger, user.Id);
-            var lockedOut = outcome == UnconfirmedPasswordOutcome.LockedOut;
+            var lockedOut = outcome == AccountPasswordOutcome.LockedOut;
             return ServiceResult<AuthResponseDto>.Unauthorized(new AuthResponseDto
             {
                 Success = false,

@@ -231,6 +231,32 @@ public class MinimalEndpointsTests : IClassFixture<CustomWebAppFactory>
     }
 
     [Fact]
+    public async Task CorrectedName_ReachesTheSignedInCookieWithoutANewLogIn()
+    {
+        var email = $"rename-{Guid.NewGuid():N}@test.com";
+        await _factory.CreateConfirmedUserAsync(email, CustomWebAppFactory.TestPassword);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var login = await scope.ServiceProvider.GetRequiredService<IAuthService>()
+                .LoginAsync(new LoginRequestDto { Email = email, Password = CustomWebAppFactory.TestPassword });
+            var completed = await NoRedirectClient().GetAsync($"/auth/complete?ticket={Uri.EscapeDataString(login.Token!)}&returnUrl=%2F");
+            var cookie = CookieHeader(completed);
+            await _factory.SeedAsync(async db =>
+            {
+                db.Users.Single(u => u.Email == email).FirstName = "Corrected";
+                await db.SaveChangesAsync();
+            });
+
+            var renewed = await GetWithCookiesAsync("/privacy", cookie);
+            var unchanged = await GetWithCookiesAsync("/privacy", CookieHeader(renewed));
+
+            renewed.Headers.GetValues("Set-Cookie").ShouldContain(c => c.StartsWith(".FitEdu.Auth=", StringComparison.Ordinal));
+            unchanged.Headers.TryGetValues("Set-Cookie", out var cookies);
+            (cookies ?? []).ShouldNotContain(c => c.StartsWith(".FitEdu.Auth=", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
     public async Task AuthComplete_StaleSecurityStamp_RedirectsToLoginWithoutAuthCookie()
     {
         // The member changed their password after the ticket was issued.

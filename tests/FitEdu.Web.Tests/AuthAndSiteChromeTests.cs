@@ -55,6 +55,16 @@ public class AuthAndSiteChromeTests : BunitContext
     // ---- Login / Register ---------------------------------------------------------------------
 
     [Fact]
+    public void Login_AfterAPasswordChangeThatCouldNotSignIn_SaysThePasswordChanged()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/login?passwordChanged=true");
+
+        var page = Render<Login>();
+
+        page.Find("[role=status]").TextContent.ShouldContain(ProfileRes.PasswordChangedLogIn);
+    }
+
+    [Fact]
     public void Login_RendersTheAuthCardWithTheE2eSelectors()
     {
         var page = Render<Login>();

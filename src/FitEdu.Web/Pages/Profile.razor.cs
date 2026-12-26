@@ -34,8 +34,9 @@ public partial class Profile
     /// <summary>Set by the address the page comes back to after a password change (see SignInAgainAsync).</summary>
     [SupplyParameterFromQuery] public bool PasswordChanged { get; set; }
 
-    private const string LoginPath = "/login";
-    private const string PasswordChangedPath = "/profile?passwordChanged=true";
+    private const string LoginAfterPasswordChangePath = "/login?passwordChanged=true";
+    private const string ProfilePath = "/profile";
+    private const string PasswordChangedPath = ProfilePath + "?passwordChanged=true";
 
     // The API's limit for the names and the display name (UpdateProfileRequest).
     private const int MaxNameLength = 100;
@@ -106,6 +107,13 @@ public partial class Profile
         await LoadPageAsync();
         if (PasswordChanged && profile is not null)
             ShowSuccess(ProfileRes.PasswordChangedSuccess, MessagePlace.Page);
+    }
+
+    /// <summary>Drops "passwordChanged" from the address once the message shows, so a reload does not show it again.</summary>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender && PasswordChanged)
+            Navigation.NavigateTo(ProfilePath, replace: true);
     }
 
     private async Task LoadPageAsync()
@@ -432,14 +440,14 @@ public partial class Profile
 
     /// <summary>
     /// The password change ended every session, this one too. Signs in with the new password and comes back
-    /// here with the success message; when that is refused (too many attempts), the log-in page takes over.
+    /// here with the success message; when that is refused (too many attempts), the log-in page says what happened.
     /// </summary>
     private async Task SignInAgainAsync()
     {
         var signIn = await TrySignInAsync(new LoginRequestDto { Email = profile!.Email, Password = newPassword });
         var target = signIn?.Token is { } ticket && signIn.Success
             ? $"/auth/complete?ticket={Uri.EscapeDataString(ticket)}&returnUrl={Uri.EscapeDataString(PasswordChangedPath)}"
-            : LoginPath;
+            : LoginAfterPasswordChangePath;
         Navigation.NavigateTo(target, forceLoad: true);
     }
 

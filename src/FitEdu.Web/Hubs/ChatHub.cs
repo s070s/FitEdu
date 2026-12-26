@@ -129,7 +129,7 @@ public partial class ChatHub : Hub
                 recipientId,
                 NotificationType.ChatMessage,
                 "ChatMessageReceived",
-                [dto.SenderName],
+                [dto.SenderName, userId], // the text shows the name; the id finds the row when the sender's account is deleted
                 "/chat");
         }
     }
