@@ -169,7 +169,7 @@ namespace FitEdu.Shared.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to We delete chat messages, call history and self-assessment answers after 12 months; the names in your chat list stay. We keep your other data for as long as your account exists. When you delete your ....
+        ///   Looks up a localized string similar to We delete chat messages and their notifications, call history and self-assessment answers after 12 months; the names in your chat list stay. We keep your other data for as long as your account exists. When you delete your ....
         /// </summary>
         public static string PrivacyRetentionBody {
             get {

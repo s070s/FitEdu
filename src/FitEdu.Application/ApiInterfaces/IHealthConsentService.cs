@@ -11,11 +11,12 @@ public interface IHealthConsentService
 {
     Task<ServiceResult<HealthConsentDto>> GetAsync(string userId, CancellationToken cancellationToken = default);
 
+    /// <summary>What the database says now, not what this request read earlier.</summary>
     Task<bool> IsGivenAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>Records the consent; a consent that is already given keeps its date.</summary>
     Task<ServiceResult<HealthConsentDto>> GiveAsync(string userId, CancellationToken cancellationToken = default);
 
-    /// <summary>Ends the consent and deletes every stored self-assessment answer, in one save.</summary>
+    /// <summary>Ends the consent, then deletes every stored self-assessment answer.</summary>
     Task<ServiceResult<HealthConsentDto>> WithdrawAsync(string userId, CancellationToken cancellationToken = default);
 }

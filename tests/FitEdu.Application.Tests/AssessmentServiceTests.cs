@@ -24,7 +24,7 @@ public class AssessmentServiceTests
     private const string SchemaJson =
         """{"questions":[{"id":"q1","type":"text","required":true},{"id":"q2","type":"text","required":false}]}""";
 
-    private static AssessmentService NewService(ApplicationDbContext db, SubscriptionTier tier = SubscriptionTier.Pro, bool hasConsent = true)
+    private static AssessmentService NewService(ApplicationDbContext db, SubscriptionTier tier = SubscriptionTier.Pro, bool hasConsent = true, bool withdrawnMeanwhile = false)
     {
         var subs = Substitute.For<ISubscriptionService>();
         subs.GetUserStatusAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -33,7 +33,7 @@ public class AssessmentServiceTests
                 new PlanFeaturesDto { AssessmentAccess = true }));
 
         var consent = Substitute.For<IHealthConsentService>();
-        consent.IsGivenAsync(UserId, Arg.Any<CancellationToken>()).Returns(hasConsent);
+        consent.IsGivenAsync(UserId, Arg.Any<CancellationToken>()).Returns(hasConsent, hasConsent && !withdrawnMeanwhile);
 
         return new AssessmentService(db, subs, consent, new MemoryCache(new MemoryCacheOptions()), NullLogger<AssessmentService>.Instance);
     }
@@ -78,6 +78,21 @@ public class AssessmentServiceTests
 
         result.StatusCode.ShouldBe(403);
         result.ErrorMessage.ShouldBe(ErrorMessagesRes.HealthConsentRequired);
+        (await db.AssessmentSubmissions.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Submit_ConsentWithdrawnWhileSaving_KeepsNoAnswer()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published();
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db, withdrawnMeanwhile: true).SubmitAssessmentAsync(
+            UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"answer"}""", null));
+
+        result.StatusCode.ShouldBe(403);
         (await db.AssessmentSubmissions.CountAsync()).ShouldBe(0);
     }
 

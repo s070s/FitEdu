@@ -179,6 +179,8 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
 
         (await impersonator.PostAsync("/api/profile/health-consent", content: null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await impersonator.DeleteAsync("/api/profile/health-consent")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var submit = await impersonator.PostAsJsonAsync($"/api/assessments/{Guid.NewGuid()}/submit", new SubmitAssessmentRequest("{}", null));
+        submit.StatusCode.ShouldBe(HttpStatusCode.Forbidden); // refused before the unknown id is looked up
         (await _factory.CreateClient().GetAsync("/api/profile/health-consent")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 

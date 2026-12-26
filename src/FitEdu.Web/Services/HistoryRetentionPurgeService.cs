@@ -18,6 +18,12 @@ public sealed partial class HistoryRetentionPurgeService : BackgroundService
     // Records are deleted in tracked batches, so one run never holds every expired record in memory.
     internal const int BatchSize = 500;
 
+    // A member can delete the same record while a batch is being saved; the kind is then read again.
+    private const int MaxAttempts = 3;
+
+    // The length of ChatConversation.LastMessageContent.
+    private const int MaxPreviewLength = 500;
+
     private readonly IServiceProvider _services;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<HistoryRetentionPurgeService> _logger;
@@ -61,16 +67,25 @@ public sealed partial class HistoryRetentionPurgeService : BackgroundService
 
     private async Task PurgeKindAsync(string kind, Func<IApplicationDbContext, Task<int>> purge)
     {
-        try
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
-            using var scope = _services.CreateScope();
-            var purged = await purge(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
-            if (purged > 0)
-                LogRecordsPurged(_logger, purged, kind);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogPurgeFailed(_logger, ex, kind);
+            try
+            {
+                using var scope = _services.CreateScope();
+                var purged = await purge(scope.ServiceProvider.GetRequiredService<IApplicationDbContext>());
+                if (purged > 0)
+                    LogRecordsPurged(_logger, purged, kind);
+                return;
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxAttempts)
+            {
+                // Someone else deleted one of the records: start again with fresh ones.
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                LogPurgeFailed(_logger, ex, kind);
+                return;
+            }
         }
     }
 
@@ -93,10 +108,36 @@ public sealed partial class HistoryRetentionPurgeService : BackgroundService
                 conversation.LastMessageAt = null;
             }
             await db.SaveChangesAsync(stoppingToken);
+            await RestorePreviewsAsync(db, emptied, cutoff, stoppingToken);
         }
 
         return await DeleteInBatchesAsync(db, db.ChatMessages,
             db.ChatMessages.Where(m => m.SentAt < cutoff).OrderBy(m => m.Id), stoppingToken);
+    }
+
+    // A message sent while the previews were being cleared has lost its own; put it back.
+    private static async Task RestorePreviewsAsync(
+        IApplicationDbContext db, List<ChatConversation> emptied, DateTime cutoff, CancellationToken stoppingToken)
+    {
+        var ids = emptied.Select(c => c.Id).ToList();
+        var recent = await db.ChatMessages
+            .AsNoTracking()
+            .Where(m => ids.Contains(m.ConversationId) && m.SentAt >= cutoff)
+            .OrderBy(m => m.SentAt)
+            .ToListAsync(stoppingToken);
+        if (recent.Count == 0)
+            return;
+
+        var conversations = emptied.ToDictionary(c => c.Id);
+        foreach (var message in recent)
+        {
+            var conversation = conversations[message.ConversationId];
+            conversation.LastMessageContent = message.Content.Length > MaxPreviewLength
+                ? message.Content[..(MaxPreviewLength - 3)] + "..."
+                : message.Content;
+            conversation.LastMessageAt = message.SentAt;
+        }
+        await db.SaveChangesAsync(stoppingToken);
     }
 
     // Only the ids are read, so no answer is decrypted and an unreadable one cannot stop the job.

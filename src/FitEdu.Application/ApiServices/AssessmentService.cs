@@ -144,6 +144,21 @@ public partial class AssessmentService(
         db.AssessmentSubmissions.Add(submission);
         await db.SaveChangesAsync(cancellationToken);
 
+        // The consent may have been withdrawn in another window while this was saved.
+        if (!await healthConsentService.IsGivenAsync(userId, CancellationToken.None))
+        {
+            db.AssessmentSubmissions.Remove(submission);
+            try
+            {
+                await db.SaveChangesAsync(CancellationToken.None);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // The withdrawal has already deleted it.
+            }
+            return ServiceResult<AssessmentSubmissionDto>.Forbidden(error: ErrorMessagesRes.HealthConsentRequired);
+        }
+
         return ServiceResult<AssessmentSubmissionDto>.Ok(submission.ToDto(assessment.TitleEn));
     }
 

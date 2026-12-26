@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using FitEdu.Application.Common;
 using FitEdu.Application.Data;
@@ -91,6 +92,79 @@ public class HistoryRetentionPurgeServiceTests
 
         (await db.AssessmentSubmissions.Select(s => s.Id).ToListAsync()).ShouldBe([kept.Id]);
         logger.Information.ShouldHaveSingleItem().ShouldContain(oldCount.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Lets another request act just before the job's first save goes through.</summary>
+    private sealed class BeforeFirstSave(Func<Task> otherRequest) : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_done)
+            {
+                _done = true;
+                await otherRequest();
+            }
+            return result;
+        }
+    }
+
+    private static async Task PurgeWhileAsync(DbContextOptions<ApplicationDbContext> options, Func<ApplicationDbContext, Task> otherRequest)
+    {
+        var interceptor = new BeforeFirstSave(async () =>
+        {
+            await using var other = new ApplicationDbContext(options);
+            await otherRequest(other);
+            await other.SaveChangesAsync();
+        });
+        var jobOptions = new DbContextOptionsBuilder<ApplicationDbContext>(options).AddInterceptors(interceptor).Options;
+        var services = new ServiceCollection().AddScoped<IApplicationDbContext>(_ => new ApplicationDbContext(jobOptions)).BuildServiceProvider();
+        await new HistoryRetentionPurgeService(services, new FixedTimeProvider(Now), new RecordingLogger<HistoryRetentionPurgeService>())
+            .PurgeAsync(CancellationToken.None);
+    }
+
+    private static DbContextOptions<ApplicationDbContext> NewStore() =>
+        new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
+
+    [Fact]
+    public async Task Purge_AMessageIsSentMeanwhile_ItsPreviewStays()
+    {
+        var options = NewStore();
+        var conversation = Conversation("b", Expired);
+        await using var db = new ApplicationDbContext(options);
+        db.Add(conversation);
+        await db.SaveChangesAsync();
+
+        await PurgeWhileAsync(options, async other =>
+        {
+            var sent = Message(conversation.Id, Now.UtcDateTime);
+            sent.Content = "Still there?";
+            other.Add(sent);
+            var row = await other.ChatConversations.SingleAsync();
+            (row.LastMessageContent, row.LastMessageAt) = (sent.Content, sent.SentAt);
+        });
+
+        var after = await db.ChatConversations.AsNoTracking().SingleAsync();
+        after.LastMessageContent.ShouldBe("Still there?");
+        after.LastMessageAt.ShouldBe(Now.UtcDateTime);
+    }
+
+    [Fact]
+    public async Task Purge_AMemberDeletesOneOfTheRecordsMeanwhile_TheRestAreStillDeleted()
+    {
+        var options = NewStore();
+        var conversationId = Guid.NewGuid();
+        await using var db = new ApplicationDbContext(options);
+        var deletedByMember = Message(conversationId, Expired);
+        db.AddRange(deletedByMember, Message(conversationId, Expired));
+        await db.SaveChangesAsync();
+
+        await PurgeWhileAsync(options, async other =>
+            other.Remove(await other.ChatMessages.SingleAsync(m => m.Id == deletedByMember.Id)));
+
+        (await db.ChatMessages.CountAsync()).ShouldBe(0);
     }
 
     [Theory]

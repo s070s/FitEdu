@@ -52,9 +52,10 @@ public class AssessmentsController(IAssessmentService assessmentService) : Contr
     }
 
     /// <summary>
-    /// Submit answers for an assessment.
+    /// Submit answers for an assessment. Needs the member's consent (api/profile/health-consent).
     /// </summary>
     [HttpPost("{id:guid}/submit")]
+    [NotWhileImpersonating]
     [EnableRateLimiting("sensitive")]
     public async Task<ActionResult<AssessmentSubmissionDto>> SubmitAssessment(Guid id, [FromBody] SubmitAssessmentRequest request, CancellationToken cancellationToken = default)
     {

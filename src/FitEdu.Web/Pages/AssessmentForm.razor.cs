@@ -121,7 +121,14 @@ public partial class AssessmentForm
         {
             // The consent and its button are gone, so the keyboard focus goes to the top of the form.
             _focusHeadingAfterRender = false;
-            await _heading.FocusAsync();
+            try
+            {
+                await _heading.FocusAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The browser went away; nothing to focus.
+            }
         }
 
         if (!_focusSectionAfterRender)

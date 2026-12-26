@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.JSInterop;
 using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -126,7 +127,14 @@ public partial class Profile
         {
             // The withdraw button is gone, so the keyboard focus goes to the text that says what is true now.
             _focusHealthStatus = false;
-            await _healthStatus.FocusAsync();
+            try
+            {
+                await _healthStatus.FocusAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The browser went away; nothing to focus.
+            }
         }
 
         if (!_addressNeedsCleaning)

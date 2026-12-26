@@ -120,7 +120,7 @@
 		<value>My self-assessments</value>
 	</data>
 	<data name="NoSubmissionsMessage" xml:space="preserve">
-		<value>You haven't completed any self-assessments yet.</value>
+		<value>You have no saved self-assessments.</value>
 	</data>
 	<data name="TakeAssessment" xml:space="preserve">
 		<value>Take a self-assessment</value>
@@ -264,7 +264,7 @@
 		<value>All assessments</value>
 	</data>
 	<data name="HistoryIntro" xml:space="preserve">
-		<value>Every self-assessment you've completed. Open one to see your answers again.</value>
+		<value>Your saved self-assessments from the last 12 months.</value>
 	</data>
 	<data name="QuestionRequired" xml:space="preserve">
 		<value>Please answer this question.</value>

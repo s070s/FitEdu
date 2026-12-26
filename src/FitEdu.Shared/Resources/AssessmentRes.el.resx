@@ -120,7 +120,7 @@
 		<value>Οι αξιολογήσεις μου</value>
 	</data>
 	<data name="NoSubmissionsMessage" xml:space="preserve">
-		<value>Δεν έχεις συμπληρώσει ακόμη καμία αξιολόγηση.</value>
+		<value>Δεν έχεις αποθηκευμένες αξιολογήσεις.</value>
 	</data>
 	<data name="TakeAssessment" xml:space="preserve">
 		<value>Κάνε μια αξιολόγηση</value>
@@ -264,7 +264,7 @@
 		<value>Όλες οι αξιολογήσεις</value>
 	</data>
 	<data name="HistoryIntro" xml:space="preserve">
-		<value>Όλες οι αξιολογήσεις που έχεις συμπληρώσει. Άνοιξε μία για να δεις ξανά τις απαντήσεις σου.</value>
+		<value>Οι αποθηκευμένες αξιολογήσεις σου από τους τελευταίους 12 μήνες.</value>
 	</data>
 	<data name="QuestionRequired" xml:space="preserve">
 		<value>Απάντησε σε αυτή την ερώτηση.</value>
