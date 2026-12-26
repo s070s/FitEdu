@@ -25,6 +25,7 @@ public partial class AssessmentForm
     }
 
     [Inject] private IAssessmentConsumer AssessmentConsumer { get; set; } = default!;
+    [Inject] private IProfileConsumer ProfileConsumer { get; set; } = default!;
     [Inject] private ISubscriptionConsumer SubscriptionService { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private ILogger<AssessmentForm> _logger { get; set; } = default!;
@@ -48,6 +49,11 @@ public partial class AssessmentForm
     private bool isSubmitting;
     private bool submitted;
     private bool _loading = true;
+    private bool _consentNeeded;
+    private bool _savingConsent;
+    private bool _focusHeadingAfterRender;
+    private string? _consentError;
+    private ElementReference _heading;
     private string? _loadError;
     private string? _submitError;
     private HashSet<string> _missingRequiredIds = new();
@@ -87,6 +93,15 @@ public partial class AssessmentForm
                 return;
             }
 
+            // The answers can be health data: the member agrees to storing them before the first question shows.
+            var consent = await ProfileConsumer.GetHealthConsentAsync();
+            if (consent is null)
+            {
+                _loadError = AssessmentRes.FailedToLoadAssessment;
+                return;
+            }
+
+            _consentNeeded = consent.GivenAt is null;
             LoadSchema(assessment.SchemaJson);
         }
         catch (Exception ex)
@@ -102,11 +117,41 @@ public partial class AssessmentForm
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusHeadingAfterRender)
+        {
+            // The consent and its button are gone, so the keyboard focus goes to the top of the form.
+            _focusHeadingAfterRender = false;
+            await _heading.FocusAsync();
+        }
+
         if (!_focusSectionAfterRender)
             return;
 
         _focusSectionAfterRender = false;
         await FocusCurrentSectionAsync();
+    }
+
+    private async Task GiveConsentAsync()
+    {
+        _savingConsent = true;
+        _consentError = null;
+        try
+        {
+            var result = await ProfileConsumer.GiveHealthConsentAsync();
+            _consentNeeded = !result.Outcome.Succeeded;
+            _focusHeadingAfterRender = result.Outcome.Succeeded;
+            if (_consentNeeded)
+                _consentError = result.Outcome.Detail ?? AssessmentRes.HealthConsentFailed;
+        }
+        catch (Exception ex)
+        {
+            LogConsentFailed(_logger, ex);
+            _consentError = AssessmentRes.HealthConsentFailed;
+        }
+        finally
+        {
+            _savingConsent = false;
+        }
     }
 
     private void LoadSchema(string schemaJson)
@@ -376,6 +421,9 @@ public partial class AssessmentForm
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
     [LoggerMessage(Level = LogLevel.Error, Message = "Error loading assessment {AssessmentId}.")]
     private static partial void LogAssessmentLoadFailed(ILogger logger, Exception exception, Guid assessmentId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Error saving the consent for self-assessment answers.")]
+    private static partial void LogConsentFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Assessment submission {AssessmentId} was not accepted (status {StatusCode}).")]
     private static partial void LogSubmissionRefused(ILogger logger, Guid assessmentId, HttpStatusCode? statusCode);

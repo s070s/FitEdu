@@ -89,19 +89,19 @@
     <value>Health-related self-assessment data</value>
   </data>
   <data name="PrivacySpecialBody" xml:space="preserve">
-    <value>Some self-assessments ask about injuries, pain, balance, sleep, stress and nutrition. Data-protection law can treat these answers as health data, a special category. We use them only to show you your results, we ask for your consent when you sign up, and they are deleted together with your account. The AI coach answers your questions without saving them to your account; to answer, it can look up your programmes, progress, self-assessment dates and plan. It runs on our own server, so your questions are not sent to an outside AI service. Self-assessments are not a medical screening: if you have symptoms such as chest pain, dizziness or an injury, see a doctor rather than relying on the platform.</value>
+    <value>Some self-assessments ask about injuries, pain, balance, sleep, stress and nutrition. Data-protection law can treat these answers as health data, a special category. We use them to show you your results, and FitEdu administrators can see them too. We ask for your separate consent before your first self-assessment. You can withdraw it at any time on your profile page, and we then delete your answers. The AI coach answers your questions without saving them to your account; to answer, it can look up your programmes, progress, self-assessment dates and plan. It runs on our own server, so your questions are not sent to an outside AI service. Self-assessments are not a medical screening: if you have symptoms such as chest pain, dizziness or an injury, see a doctor rather than relying on the platform.</value>
   </data>
   <data name="PrivacyRetentionTitle" xml:space="preserve">
     <value>How long we keep your data</value>
   </data>
   <data name="PrivacyRetentionBody" xml:space="preserve">
-    <value>We keep your data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages and call history. Billing records are the exception: tax rules require us to keep them for five full years after the end of the year they belong to, so we detach them from you (they hold no name or email) and delete them after that. The log of administrator actions and our technical logs can still hold your account number. Because FitEdu is a student project, the database may also be reset from time to time.</value>
+    <value>We delete chat messages, call history and self-assessment answers after 12 months; the names in your chat list stay. We keep your other data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages and call history. Billing records are the exception: tax rules require us to keep them for five full years after the end of the year they belong to, so we detach them from you (they hold no name or email) and delete them after that. The log of administrator actions and our technical logs can still hold your account number. Because FitEdu is a student project, the database may also be reset from time to time.</value>
   </data>
   <data name="PrivacyRightsTitle" xml:space="preserve">
     <value>Your rights</value>
   </data>
   <data name="PrivacyRightsBody" xml:space="preserve">
-    <value>You have the right to access the personal data we hold about you, to correct it, to have it deleted and to withdraw your consent at any time. From your profile page you can update most of your details, download a copy of your data and delete your account. Because FitEdu is a student project rather than a commercial service, other requests are handled on a best-effort basis.</value>
+    <value>You have the right to access the personal data we hold about you, to correct it, to have it deleted and to withdraw your consent at any time. From your profile page you can update most of your details, download a copy of your data, withdraw your consent for self-assessment answers and delete your account. Because FitEdu is a student project rather than a commercial service, other requests are handled on a best-effort basis.</value>
   </data>
   <data name="PrivacyCookiesTitle" xml:space="preserve">
     <value>Cookies</value>

@@ -35,4 +35,10 @@ public class AssessmentSubmission
     // Navigation
     public AssessmentDefinition AssessmentDefinition { get; set; } = null!;
     public ApplicationUser User { get; set; } = null!;
+
+    /// <summary>
+    /// A stand-in for deleting a row by its id, so no answer is loaded or decrypted. The empty values only
+    /// fill the required properties; a delete writes just the key.
+    /// </summary>
+    public static AssessmentSubmission IdOnly(Guid id) => new() { Id = id, UserId = string.Empty, AnswersJson = string.Empty };
 }

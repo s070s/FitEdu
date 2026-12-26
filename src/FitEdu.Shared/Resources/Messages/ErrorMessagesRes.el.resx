@@ -459,4 +459,10 @@
   <data name="SubscriptionJustChanged" xml:space="preserve">
     <value>Η συνδρομή σου μόλις άλλαξε. Ανανέωσε τη σελίδα και δοκίμασε ξανά.</value>
   </data>
+  <data name="HealthConsentRequired" xml:space="preserve">
+    <value>Χρειαζόμαστε τη συγκατάθεσή σου πριν αποθηκεύσουμε απαντήσεις αξιολόγησης. Άνοιξε ξανά την αξιολόγηση για να τη δώσεις.</value>
+  </data>
+  <data name="HealthConsentNotSaved" xml:space="preserve">
+    <value>Η επιλογή σου δεν αποθηκεύτηκε. Δοκίμασε ξανά.</value>
+  </data>
 </root>

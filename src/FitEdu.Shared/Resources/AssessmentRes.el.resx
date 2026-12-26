@@ -272,4 +272,34 @@
 	<data name="PaginationAriaLabel" xml:space="preserve">
 		<value>Σελίδες αξιολογήσεων</value>
 	</data>
+	<data name="HealthConsentTitle" xml:space="preserve">
+		<value>Πρώτα η συγκατάθεσή σου</value>
+	</data>
+	<data name="HealthConsentBody" xml:space="preserve">
+		<value>Οι αξιολογήσεις μπορεί να ρωτούν για τραυματισμούς, πόνο, ύπνο, στρες και διατροφή. Ο νόμος μπορεί να θεωρεί αυτές τις απαντήσεις δεδομένα υγείας, γι' αυτό ζητάμε ξεχωριστή συγκατάθεση πριν τις αποθηκεύσουμε.</value>
+	</data>
+	<data name="HealthConsentWhoSees" xml:space="preserve">
+		<value>Χρησιμοποιούμε τις απαντήσεις σου για να σου δείχνουμε τα αποτελέσματά σου. Μπορούν να τις δουν και οι διαχειριστές του FitEdu.</value>
+	</data>
+	<data name="HealthConsentKeptFormat" xml:space="preserve">
+		<value>Διαγράφουμε κάθε αξιολόγηση μετά από {0} μήνες.</value>
+	</data>
+	<data name="HealthConsentWithdraw" xml:space="preserve">
+		<value>Μπορείς να ανακαλέσεις τη συγκατάθεσή σου οποιαδήποτε στιγμή από τη σελίδα του προφίλ σου. Τότε διαγράφουμε τις απαντήσεις σου.</value>
+	</data>
+	<data name="HealthConsentOptional" xml:space="preserve">
+		<value>Όλα τα υπόλοιπα στο FitEdu λειτουργούν και χωρίς αυτή τη συγκατάθεση.</value>
+	</data>
+	<data name="HealthConsentStatement" xml:space="preserve">
+		<value>Συγκατατίθεμαι να αποθηκεύει και να χρησιμοποιεί το FitEdu τις απαντήσεις μου στις αξιολογήσεις, μαζί με όσα δεδομένα υγείας περιέχουν.</value>
+	</data>
+	<data name="HealthConsentAgree" xml:space="preserve">
+		<value>Συμφωνώ</value>
+	</data>
+	<data name="HealthConsentNotNow" xml:space="preserve">
+		<value>Όχι τώρα</value>
+	</data>
+	<data name="HealthConsentFailed" xml:space="preserve">
+		<value>Η συγκατάθεσή σου δεν αποθηκεύτηκε. Δοκίμασε ξανά.</value>
+	</data>
 </root>

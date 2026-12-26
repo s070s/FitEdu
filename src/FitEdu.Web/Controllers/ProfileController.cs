@@ -21,7 +21,8 @@ namespace FitEdu.Web.Controllers;
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
 public class ProfileController(
-    IProfileService profileService, IAdminUserService adminUserService, TimeProvider timeProvider) : ControllerBase
+    IProfileService profileService, IAdminUserService adminUserService, IHealthConsentService healthConsentService,
+    TimeProvider timeProvider) : ControllerBase
 {
     private static readonly System.Text.Json.JsonSerializerOptions ExportJsonOptions = new() { WriteIndented = true };
 
@@ -135,6 +136,40 @@ public class ProfileController(
 
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJsonOptions);
         return File(json, "application/json", $"fitedu-my-data-{SiteClock.Today(timeProvider):yyyy-MM-dd}.json");
+    }
+
+    /// <summary>
+    /// The current user's consent for self-assessment answers and how many submissions are stored.
+    /// </summary>
+    [HttpGet("health-consent")]
+    public async Task<ActionResult<HealthConsentDto>> GetHealthConsent(CancellationToken cancellationToken = default)
+    {
+        var result = await healthConsentService.GetAsync(UserId, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Give the consent for self-assessment answers, which can be health data. Only the member can give it.
+    /// </summary>
+    [HttpPost("health-consent")]
+    [NotWhileImpersonating]
+    [EnableRateLimiting("sensitive")]
+    public async Task<ActionResult<HealthConsentDto>> GiveHealthConsent(CancellationToken cancellationToken = default)
+    {
+        var result = await healthConsentService.GiveAsync(UserId, cancellationToken);
+        return result.ToActionResult(this);
+    }
+
+    /// <summary>
+    /// Withdraw the consent for self-assessment answers and delete every stored submission.
+    /// </summary>
+    [HttpDelete("health-consent")]
+    [NotWhileImpersonating]
+    [EnableRateLimiting("sensitive")]
+    public async Task<ActionResult<HealthConsentDto>> WithdrawHealthConsent(CancellationToken cancellationToken = default)
+    {
+        var result = await healthConsentService.WithdrawAsync(UserId, cancellationToken);
+        return result.ToActionResult(this);
     }
 
     /// <summary>

@@ -183,4 +183,37 @@
 	<data name="PasswordChangedLogIn" xml:space="preserve">
 		<value>Ο κωδικός πρόσβασης άλλαξε. Συνδέσου με τον νέο κωδικό.</value>
 	</data>
+	<data name="HealthDataTitle" xml:space="preserve">
+		<value>Απαντήσεις αξιολογήσεων</value>
+	</data>
+	<data name="HealthConsentGivenFormat" xml:space="preserve">
+		<value>Έδωσες τη συγκατάθεσή σου για την αποθήκευση των απαντήσεών σου στις αξιολογήσεις στις {0}.</value>
+	</data>
+	<data name="HealthConsentNotGiven" xml:space="preserve">
+		<value>Δεν υπάρχει συγκατάθεση για την αποθήκευση των απαντήσεών σου στις αξιολογήσεις. Τη ζητάμε όταν ανοίγεις μια αξιολόγηση.</value>
+	</data>
+	<data name="HealthConsentLoadFailed" xml:space="preserve">
+		<value>Δεν ήταν δυνατή η φόρτωση της συγκατάθεσής σου. Φόρτωσε ξανά τη σελίδα.</value>
+	</data>
+	<data name="HealthAnswersStoredFormat" xml:space="preserve">
+		<value>Αποθηκευμένες αξιολογήσεις: {0}. Διαγράφουμε καθεμία μετά από {1} μήνες.</value>
+	</data>
+	<data name="HealthWithdraw" xml:space="preserve">
+		<value>Ανάκληση συγκατάθεσης και διαγραφή απαντήσεων</value>
+	</data>
+	<data name="HealthDeleteAnswers" xml:space="preserve">
+		<value>Διαγραφή απαντήσεων</value>
+	</data>
+	<data name="HealthWithdrawConfirmTitle" xml:space="preserve">
+		<value>Διαγραφή των απαντήσεών σου;</value>
+	</data>
+	<data name="HealthWithdrawConfirmBody" xml:space="preserve">
+		<value>Θα διαγράψουμε όλες τις αποθηκευμένες αξιολογήσεις σου. Η ενέργεια δεν αναιρείται. Ο λογαριασμός, τα προγράμματα και τα πιστοποιητικά σου μένουν όπως είναι.</value>
+	</data>
+	<data name="HealthWithdrawn" xml:space="preserve">
+		<value>Οι απαντήσεις σου διαγράφηκαν και δεν έχουμε συγκατάθεση για να αποθηκεύσουμε νέες.</value>
+	</data>
+	<data name="HealthWithdrawFailed" xml:space="preserve">
+		<value>Οι απαντήσεις σου δεν διαγράφηκαν. Δοκίμασε ξανά.</value>
+	</data>
 </root>

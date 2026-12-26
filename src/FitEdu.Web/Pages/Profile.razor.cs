@@ -42,7 +42,7 @@ public partial class Profile
     private const int MaxNameLength = 100;
 
     // Where the page message is shown: beside the form it is about, so it is seen without scrolling.
-    private enum MessagePlace { Page, Details, Password }
+    private enum MessagePlace { Page, Details, Password, HealthData }
 
     private ProfileDto? profile;
     private bool _isImpersonating;
@@ -75,6 +75,13 @@ public partial class Profile
     private bool _showDeleteConfirm;
     private bool _isDeleting;
     private string? _deleteError;
+
+    // Null while it could not be read; the section then says so and offers nothing to press.
+    private HealthConsentDto? _healthConsent;
+    private bool _showWithdrawConfirm;
+    private bool _isWithdrawing;
+    private bool _focusHealthStatus;
+    private ElementReference _healthStatus;
 
     // Stat tiles: null hides that tile (its call failed), so one broken endpoint never blanks the rest.
     private int? _joinedCourses;
@@ -113,8 +120,15 @@ public partial class Profile
     }
 
     /// <summary>Drops "passwordChanged" from the address once the message shows, so a reload does not show it again.</summary>
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (_focusHealthStatus && !_showWithdrawConfirm)
+        {
+            // The withdraw button is gone, so the keyboard focus goes to the text that says what is true now.
+            _focusHealthStatus = false;
+            await _healthStatus.FocusAsync();
+        }
+
         if (!_addressNeedsCleaning)
             return;
         _addressNeedsCleaning = false;
@@ -125,7 +139,7 @@ public partial class Profile
     {
         await LoadProfileAsync();
         if (profile is not null)
-            await LoadStatsAsync();
+            await Task.WhenAll(LoadStatsAsync(), LoadHealthConsentAsync());
     }
 
     private async Task LoadProfileAsync()
@@ -148,6 +162,67 @@ public partial class Profile
         {
             LogActionFailed(Logger, ex, "LoadProfile");
             _loadError = ProfileRes.FailedToLoadProfile;
+        }
+    }
+
+    private async Task LoadHealthConsentAsync()
+    {
+        try
+        {
+            _healthConsent = await ProfileConsumer.GetHealthConsentAsync();
+        }
+        catch (Exception ex)
+        {
+            LogActionFailed(Logger, ex, "LoadHealthConsent");
+            _healthConsent = null;
+        }
+    }
+
+    private string HealthConsentStatus => _healthConsent switch
+    {
+        null => ProfileRes.HealthConsentLoadFailed,
+        { GivenAt: { } givenAt } => ResourceFormat.Fill(ProfileRes.HealthConsentGivenFormat, SiteClock.ToSiteTime(givenAt).ToString("d", CultureInfo.CurrentCulture)),
+        _ => ProfileRes.HealthConsentNotGiven
+    };
+
+    // Answers from before the separate consent existed can be deleted too, with nothing to withdraw.
+    private string WithdrawHealthLabel =>
+        _healthConsent?.GivenAt is null ? ProfileRes.HealthDeleteAnswers : ProfileRes.HealthWithdraw;
+
+    private void RequestWithdrawHealthConsent() => _showWithdrawConfirm = true;
+
+    private void CloseWithdrawDialog() => _showWithdrawConfirm = false;
+
+    private async Task WithdrawHealthConsent()
+    {
+        if (_isWithdrawing)
+            return;
+
+        _isWithdrawing = true;
+        try
+        {
+            var result = await ProfileConsumer.WithdrawHealthConsentAsync();
+            if (result.Succeeded)
+            {
+                _healthConsent = new HealthConsentDto(null, 0);
+                _assessments = _assessments is null ? null : 0;
+                _focusHealthStatus = true;
+                ShowSuccess(ProfileRes.HealthWithdrawn, MessagePlace.HealthData);
+            }
+            else
+            {
+                ShowError(result.Detail ?? ProfileRes.HealthWithdrawFailed, MessagePlace.HealthData);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogActionFailed(Logger, ex, "WithdrawHealthConsent");
+            ShowError(ProfileRes.HealthWithdrawFailed, MessagePlace.HealthData);
+        }
+        finally
+        {
+            _isWithdrawing = false;
+            _showWithdrawConfirm = false;
         }
     }
 

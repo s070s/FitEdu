@@ -73,6 +73,13 @@ public class ApplicationUser : IdentityUser
     public DateTime? GdprConsentDate { get; set; }
 
     /// <summary>
+    /// When the member agreed that their self-assessment answers, which can be health data, are stored (UTC).
+    /// Null = no consent: never given, or withdrawn. Separate from <see cref="GdprConsentGiven"/>, so a member
+    /// can withdraw it and keep the account.
+    /// </summary>
+    public DateTime? HealthDataConsentDate { get; set; }
+
+    /// <summary>
     /// Unused: nothing reads or sets it. Sign-up refuses members under 15 (Greece's age of digital consent),
     /// so no parental-consent flow exists. The column is kept so no migration or data change is needed.
     /// </summary>

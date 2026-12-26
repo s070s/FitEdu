@@ -204,6 +204,33 @@
                         </ChildContent>
                     </FormCardSection>
 
+                    <FormCardSection Title="@ProfileRes.HealthDataTitle"
+                                     IsCollapsible="true"
+                                     InitiallyExpanded="false"
+                                     CssClass="card mb-3">
+                        <ChildContent>
+                            <p id="profile-health-status" tabindex="-1" @ref="_healthStatus">@HealthConsentStatus</p>
+                            @if (_healthConsent is { StoredSubmissions: > 0 } stored)
+                            {
+                                <p>@string.Format(ProfileRes.HealthAnswersStoredFormat, stored.StoredSubmissions, HistoryRetention.Months)</p>
+                            }
+                            @MessageFor(MessagePlace.HealthData)
+                            @if (_healthConsent is { } consent && (consent.GivenAt is not null || consent.StoredSubmissions > 0))
+                            {
+                                <button type="button" id="profile-withdraw-health" class="btn-cta btn-cta--ghost" @onclick="RequestWithdrawHealthConsent">@WithdrawHealthLabel</button>
+                            }
+                        </ChildContent>
+                    </FormCardSection>
+
+                    <ConfirmModal IsVisible="_showWithdrawConfirm"
+                                  Title="@ProfileRes.HealthWithdrawConfirmTitle"
+                                  Message="@ProfileRes.HealthWithdrawConfirmBody"
+                                  ConfirmLabel="@WithdrawHealthLabel"
+                                  CancelLabel="@GlobalRes.Cancel"
+                                  IsBusy="_isWithdrawing"
+                                  OnConfirm="WithdrawHealthConsent"
+                                  OnCancel="CloseWithdrawDialog" />
+
                     <button type="button" class="btn-cta btn-cta--ghost profile-logout" @onclick="Logout">@ProfileRes.BtnLogout</button>
 
                     <FormCardSection Title="@ProfileRes.DangerZone"

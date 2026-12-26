@@ -55,6 +55,7 @@ public class ProfilePageTests : BunitContext
         AddAuthorization().SetAuthorized("alice@fitedu.local");
 
         _profileConsumer.GetProfileAsync().Returns(AliceProfile);
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(null, 0));
         _profileConsumer.GetTrainingStatsAsync().Returns(new TrainingStatsDto(0, 0, 0, null, null, null, JoinedCourses: 2));
         _certificateConsumer.GetMyCertificatesAsync(Arg.Any<string>()).Returns(
             [new CertificateDto(Guid.NewGuid(), Guid.NewGuid(), "Alice Johnson", "Strength Foundations", DateTime.UtcNow, "Active")]);
@@ -82,6 +83,54 @@ public class ProfilePageTests : BunitContext
         page.Find("#profile-new-password").Change(newPassword);
         page.Find("#profile-confirm-password").Change(newPassword);
         page.Find("#profile-confirm-password").Closest("form")!.Submit();
+    }
+
+    [Fact]
+    public void HealthConsent_Withdrawn_SaysSoAndLeavesNothingToPress()
+    {
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(new DateTime(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc), 4));
+        _profileConsumer.WithdrawHealthConsentAsync().Returns(ApiActionResult.Success);
+        var page = RenderLoaded();
+        page.Find("#profile-withdraw-health").TextContent.ShouldBe(ProfileRes.HealthWithdraw);
+
+        page.Find("#profile-withdraw-health").Click();
+        _profileConsumer.DidNotReceive().WithdrawHealthConsentAsync(); // asks first
+        page.Find(".modal-footer .btn-danger").Click();
+
+        page.Find("#profile-health-status").TextContent.ShouldBe(ProfileRes.HealthConsentNotGiven);
+        page.Find("#profile-message").TextContent.ShouldContain(ProfileRes.HealthWithdrawn);
+        page.FindAll("#profile-withdraw-health").ShouldBeEmpty();
+        page.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke(calledTimes: 2)); // the dialog, then the status text
+    }
+
+    [Theory]
+    [InlineData(4, true)] // answers from before the separate consent existed
+    [InlineData(0, false)]
+    public void HealthConsent_NotGiven_OffersDeletionOnlyWhenAnswersAreStored(int stored, bool offered)
+    {
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(null, stored));
+
+        var page = RenderLoaded();
+
+        page.Find("#profile-health-status").TextContent.ShouldBe(ProfileRes.HealthConsentNotGiven);
+        var buttons = page.FindAll("#profile-withdraw-health");
+        buttons.Count.ShouldBe(offered ? 1 : 0);
+        if (offered)
+            buttons[0].TextContent.ShouldBe(ProfileRes.HealthDeleteAnswers);
+    }
+
+    [Fact]
+    public void HealthConsent_WithdrawFails_KeepsTheAnswersAndSaysWhy()
+    {
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(DateTime.UtcNow, 1));
+        _profileConsumer.WithdrawHealthConsentAsync().Returns(new ApiActionResult(false, HttpStatusCode.InternalServerError));
+        var page = RenderLoaded();
+
+        page.Find("#profile-withdraw-health").Click();
+        page.Find(".modal-footer .btn-danger").Click();
+
+        page.Find("#profile-message").TextContent.ShouldContain(ProfileRes.HealthWithdrawFailed);
+        page.FindAll("#profile-withdraw-health").Count.ShouldBe(1);
     }
 
     [Fact]

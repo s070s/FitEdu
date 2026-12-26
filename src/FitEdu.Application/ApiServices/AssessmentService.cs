@@ -18,6 +18,7 @@ namespace FitEdu.Application.ApiServices;
 public partial class AssessmentService(
     IApplicationDbContext db,
     ISubscriptionService subscriptionService,
+    IHealthConsentService healthConsentService,
     IMemoryCache cache,
     ILogger<AssessmentService> logger) : IAssessmentService
 {
@@ -115,6 +116,10 @@ public partial class AssessmentService(
             return ServiceResult<AssessmentSubmissionDto>.Forbidden(error: ErrorMessagesRes.AssessmentAccessRequiresPlus);
         if (userStatus.Tier < assessment.RequiredTier)
             return ServiceResult<AssessmentSubmissionDto>.Forbidden(error: ResourceFormat.Fill(ErrorMessagesRes.AssessmentRequiresTierFormat, TierLabels.Name(assessment.RequiredTier)));
+
+        // COMP-7: the answers can be health data, so nothing is stored without the member's own consent.
+        if (!await healthConsentService.IsGivenAsync(userId, cancellationToken))
+            return ServiceResult<AssessmentSubmissionDto>.Forbidden(error: ErrorMessagesRes.HealthConsentRequired);
 
         // DQ-2 / P07-7: reject answers that aren't well-formed, reference a question id that doesn't exist on
         // this assessment, don't fit their question (rating scale, options) or leave a required question

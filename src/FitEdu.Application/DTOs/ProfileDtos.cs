@@ -53,6 +53,12 @@ public record ChangePasswordRequest(
 public record DeleteAccountRequest([Required] string CurrentPassword);
 
 /// <summary>
+/// The member's consent for self-assessment answers: when it was given (UTC, null = no consent) and how many
+/// submissions are stored.
+/// </summary>
+public record HealthConsentDto(DateTime? GivenAt, int StoredSubmissions);
+
+/// <summary>
 /// COMP-4: full personal-data export for the "download my data" GDPR access/portability
 /// endpoint. Chat messages are limited to ones the user themselves sent — the other party's
 /// messages in a shared conversation are their own personal data, not exportable through this
@@ -87,7 +93,8 @@ public record ProfileExportDto(
     bool ParentalConsentGiven,
     string? Goal = null,
     string PreferredLanguage = UserLanguage.English,
-    DateTime? LastSeenAt = null
+    DateTime? LastSeenAt = null,
+    DateTime? HealthDataConsentDate = null
 );
 
 public record EnrollmentExportDto(

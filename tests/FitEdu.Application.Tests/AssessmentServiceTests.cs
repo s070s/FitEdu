@@ -9,6 +9,7 @@ using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
 using FitEdu.Infrastructure.Data;
+using FitEdu.Shared.Resources.Messages;
 using FitEdu.TestSupport;
 using Shouldly;
 using System.Text.Json;
@@ -23,7 +24,7 @@ public class AssessmentServiceTests
     private const string SchemaJson =
         """{"questions":[{"id":"q1","type":"text","required":true},{"id":"q2","type":"text","required":false}]}""";
 
-    private static AssessmentService NewService(ApplicationDbContext db, SubscriptionTier tier = SubscriptionTier.Pro)
+    private static AssessmentService NewService(ApplicationDbContext db, SubscriptionTier tier = SubscriptionTier.Pro, bool hasConsent = true)
     {
         var subs = Substitute.For<ISubscriptionService>();
         subs.GetUserStatusAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -31,7 +32,10 @@ public class AssessmentServiceTests
                 tier, tier.ToString(), DateTime.UtcNow, null, true,
                 new PlanFeaturesDto { AssessmentAccess = true }));
 
-        return new AssessmentService(db, subs, new MemoryCache(new MemoryCacheOptions()), NullLogger<AssessmentService>.Instance);
+        var consent = Substitute.For<IHealthConsentService>();
+        consent.IsGivenAsync(UserId, Arg.Any<CancellationToken>()).Returns(hasConsent);
+
+        return new AssessmentService(db, subs, consent, new MemoryCache(new MemoryCacheOptions()), NullLogger<AssessmentService>.Instance);
     }
 
     private static AssessmentDefinition Published(string schemaJson = SchemaJson) => new()
@@ -59,6 +63,22 @@ public class AssessmentServiceTests
 
         result.IsSuccess.ShouldBeTrue();
         (await db.AssessmentSubmissions.CountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Submit_WithoutTheHealthConsent_IsRefusedAndStoresNothing()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var assessment = Published();
+        db.AssessmentDefinitions.Add(assessment);
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db, hasConsent: false).SubmitAssessmentAsync(
+            UserId, assessment.Id, new SubmitAssessmentRequest("""{"q1":"answer"}""", null));
+
+        result.StatusCode.ShouldBe(403);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.HealthConsentRequired);
+        (await db.AssessmentSubmissions.CountAsync()).ShouldBe(0);
     }
 
     [Fact]

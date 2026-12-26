@@ -17,7 +17,7 @@ namespace FitEdu.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -1578,6 +1578,9 @@ namespace FitEdu.Infrastructure.Data.Migrations
 
                     b.Property<int?>("Goal")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("HealthDataConsentDate")
+                        .HasColumnType("datetime2");
 
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");

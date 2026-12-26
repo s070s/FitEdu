@@ -103,7 +103,10 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
         var second = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
         var answers = new SubmitAssessmentRequest("""{"q1":"yes"}""", null);
         foreach (var (client, id) in new[] { (student, first.Id), (student, first.Id), (other, second.Id) })
+        {
+            await GiveConsentAsync(client);
             (await client.PostAsJsonAsync($"/api/assessments/{id}/submit", answers)).EnsureSuccessStatusCode();
+        }
 
         var mine = await student.GetFromJsonAsync<List<Guid>>("/api/assessments/mine/completed");
         var theirs = await other.GetFromJsonAsync<List<Guid>>("/api/assessments/mine/completed");
@@ -121,6 +124,8 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
         var first = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
         var second = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
         var answers = new SubmitAssessmentRequest("""{"q1":"yes"}""", null);
+        await GiveConsentAsync(student);
+        await GiveConsentAsync(other);
         (await student.PostAsJsonAsync($"/api/assessments/{first.Id}/submit", answers)).EnsureSuccessStatusCode();
         (await other.PostAsJsonAsync($"/api/assessments/{second.Id}/submit", answers)).EnsureSuccessStatusCode();
 
@@ -131,6 +136,50 @@ public class AssessmentsIntegrationTests : IClassFixture<CustomWebAppFactory>
         mine.Items.Select(item => item.AssessmentDefinitionId).ShouldBe([first.Id]);
         theirs!.TotalCount.ShouldBe(1);
         theirs.Items.Select(item => item.AssessmentDefinitionId).ShouldBe([second.Id]);
+    }
+
+    private static async Task GiveConsentAsync(HttpClient member) =>
+        (await member.PostAsync("/api/profile/health-consent", content: null)).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task HealthConsent_IsNeededToSubmit_AndWithdrawingDeletesOnlyTheMembersAnswers()
+    {
+        // COMP-7: one consent at sign-up covered everything and could only be withdrawn by deleting the account.
+        var admin = await _factory.CreateAuthenticatedClientAsync("Admin");
+        var student = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var other = await _factory.CreateAuthenticatedClientWithPlanAsync("Student", SubscriptionTier.Plus);
+        var assessment = await PublishedAssessmentAsync(admin, SubscriptionTier.Free);
+        var answers = new SubmitAssessmentRequest("""{"q1":"yes"}""", null);
+        var submitUrl = $"/api/assessments/{assessment.Id}/submit";
+        (await student.PostAsJsonAsync(submitUrl, answers)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        await GiveConsentAsync(student);
+        await GiveConsentAsync(other);
+        (await student.PostAsJsonAsync(submitUrl, answers)).EnsureSuccessStatusCode();
+        (await other.PostAsJsonAsync(submitUrl, answers)).EnsureSuccessStatusCode();
+        var given = await student.GetFromJsonAsync<HealthConsentDto>("/api/profile/health-consent");
+        given!.GivenAt.ShouldNotBeNull();
+        given.StoredSubmissions.ShouldBe(1);
+        (await student.GetFromJsonAsync<MyDataExportDto>("/api/profile/export"))!.Profile.HealthDataConsentDate.ShouldNotBeNull();
+        await GiveConsentAsync(student);
+        (await student.GetFromJsonAsync<HealthConsentDto>("/api/profile/health-consent"))!.GivenAt.ShouldBe(given.GivenAt); // the first date stays
+
+        (await student.DeleteAsync("/api/profile/health-consent")).EnsureSuccessStatusCode();
+
+        (await student.GetFromJsonAsync<HealthConsentDto>("/api/profile/health-consent")).ShouldBe(new HealthConsentDto(null, 0));
+        (await student.GetFromJsonAsync<PagedResult<AssessmentSubmissionDto>>("/api/assessments/mine"))!.TotalCount.ShouldBe(0);
+        (await other.GetFromJsonAsync<PagedResult<AssessmentSubmissionDto>>("/api/assessments/mine"))!.TotalCount.ShouldBe(1);
+        (await student.PostAsJsonAsync(submitUrl, answers)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task HealthConsent_OnlyTheMemberCanGiveOrWithdrawIt()
+    {
+        var (impersonator, _) = await _factory.CreateImpersonatingClientAsync();
+
+        (await impersonator.PostAsync("/api/profile/health-consent", content: null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await impersonator.DeleteAsync("/api/profile/health-consent")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await _factory.CreateClient().GetAsync("/api/profile/health-consent")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]

@@ -56,6 +56,32 @@
     gap: 0.35rem;
 }
 
+/* ---- Consent before the first self-assessment ---- */
+.health-consent {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    line-height: 1.6;
+}
+
+.health-consent > * {
+    margin: 0;
+}
+
+.health-consent__title {
+    font-size: var(--fs-4);
+}
+
+.health-consent__statement {
+    font-weight: 600;
+}
+
+.health-consent__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
 /* ---- Sections and questions ---- */
 .assessment-section {
     display: grid;

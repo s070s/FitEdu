@@ -183,4 +183,37 @@
 	<data name="PasswordChangedLogIn" xml:space="preserve">
 		<value>Password changed. Log in with your new password.</value>
 	</data>
+	<data name="HealthDataTitle" xml:space="preserve">
+		<value>Self-assessment answers</value>
+	</data>
+	<data name="HealthConsentGivenFormat" xml:space="preserve">
+		<value>You gave your consent to store your self-assessment answers on {0}.</value>
+	</data>
+	<data name="HealthConsentNotGiven" xml:space="preserve">
+		<value>There is no consent to store your self-assessment answers. We ask for it when you open a self-assessment.</value>
+	</data>
+	<data name="HealthConsentLoadFailed" xml:space="preserve">
+		<value>We couldn't load your consent. Please reload the page.</value>
+	</data>
+	<data name="HealthAnswersStoredFormat" xml:space="preserve">
+		<value>Saved self-assessments: {0}. We delete each one after {1} months.</value>
+	</data>
+	<data name="HealthWithdraw" xml:space="preserve">
+		<value>Withdraw consent and delete answers</value>
+	</data>
+	<data name="HealthDeleteAnswers" xml:space="preserve">
+		<value>Delete answers</value>
+	</data>
+	<data name="HealthWithdrawConfirmTitle" xml:space="preserve">
+		<value>Delete your self-assessment answers?</value>
+	</data>
+	<data name="HealthWithdrawConfirmBody" xml:space="preserve">
+		<value>We'll delete all your saved self-assessments. You can't undo this. Your account, programmes and certificates stay as they are.</value>
+	</data>
+	<data name="HealthWithdrawn" xml:space="preserve">
+		<value>Your answers are deleted and we have no consent to store new ones.</value>
+	</data>
+	<data name="HealthWithdrawFailed" xml:space="preserve">
+		<value>Your answers couldn't be deleted. Please try again.</value>
+	</data>
 </root>

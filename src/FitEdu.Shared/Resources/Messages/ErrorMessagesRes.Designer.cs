@@ -1085,5 +1085,23 @@ namespace FitEdu.Shared.Resources.Messages {
                 return ResourceManager.GetString("SubscriptionJustChanged", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We need your consent before we store self-assessment answers. Open the self-assessment again to give it..
+        /// </summary>
+        public static string HealthConsentRequired {
+            get {
+                return ResourceManager.GetString("HealthConsentRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your choice couldn't be saved. Please try again..
+        /// </summary>
+        public static string HealthConsentNotSaved {
+            get {
+                return ResourceManager.GetString("HealthConsentNotSaved", resourceCulture);
+            }
+        }
     }
 }

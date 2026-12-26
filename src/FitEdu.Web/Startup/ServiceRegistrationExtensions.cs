@@ -152,6 +152,7 @@ public static class ServiceRegistrationExtensions
         builder.Services.AddHostedService<SubscriptionExpirySweeper>();
         builder.Services.AddHostedService<RefreshTokenPurgeService>();
         builder.Services.AddHostedService<BillingRetentionPurgeService>();
+        builder.Services.AddHostedService<HistoryRetentionPurgeService>();
         builder.Services.AddOptions<WebRtcOptions>()
             .Bind(config.GetSection("WebRtc"))
             .ValidateDataAnnotations()   // CFG-4
@@ -162,6 +163,7 @@ public static class ServiceRegistrationExtensions
         // Scoped so it shares the circuit's single CallService hub connection for presence state.
         builder.Services.AddScoped<PresenceService>();
         builder.Services.AddScoped<IProfileService, ProfileService>();
+        builder.Services.AddScoped<IHealthConsentService, HealthConsentService>();
         builder.Services.AddScoped<ILandingService, LandingService>();
         // The clock for date-based rules (the training streak); tests swap in a fixed one.
         builder.Services.TryAddSingleton(TimeProvider.System);

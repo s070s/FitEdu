@@ -272,4 +272,34 @@
 	<data name="PaginationAriaLabel" xml:space="preserve">
 		<value>Self-assessment pages</value>
 	</data>
+	<data name="HealthConsentTitle" xml:space="preserve">
+		<value>Your consent comes first</value>
+	</data>
+	<data name="HealthConsentBody" xml:space="preserve">
+		<value>Self-assessments can ask about injuries, pain, sleep, stress and nutrition. The law can treat these answers as health data, so we ask for your separate consent before we store them.</value>
+	</data>
+	<data name="HealthConsentWhoSees" xml:space="preserve">
+		<value>We use your answers to show you your results. FitEdu administrators can see them too.</value>
+	</data>
+	<data name="HealthConsentKeptFormat" xml:space="preserve">
+		<value>We delete each self-assessment after {0} months.</value>
+	</data>
+	<data name="HealthConsentWithdraw" xml:space="preserve">
+		<value>You can withdraw your consent at any time on your profile page. We then delete your answers.</value>
+	</data>
+	<data name="HealthConsentOptional" xml:space="preserve">
+		<value>Everything else in FitEdu works without this consent.</value>
+	</data>
+	<data name="HealthConsentStatement" xml:space="preserve">
+		<value>I consent to FitEdu storing and using my self-assessment answers, including any health data in them.</value>
+	</data>
+	<data name="HealthConsentAgree" xml:space="preserve">
+		<value>I agree</value>
+	</data>
+	<data name="HealthConsentNotNow" xml:space="preserve">
+		<value>Not now</value>
+	</data>
+	<data name="HealthConsentFailed" xml:space="preserve">
+		<value>Your consent couldn't be saved. Please try again.</value>
+	</data>
 </root>

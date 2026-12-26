@@ -491,5 +491,104 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("PasswordChangedLogIn", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Self-assessment answers.
+        /// </summary>
+        public static string HealthDataTitle {
+            get {
+                return ResourceManager.GetString("HealthDataTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You gave your consent to store your self-assessment answers on {0}..
+        /// </summary>
+        public static string HealthConsentGivenFormat {
+            get {
+                return ResourceManager.GetString("HealthConsentGivenFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to There is no consent to store your self-assessment answers. We ask for it when you open a self-assessment..
+        /// </summary>
+        public static string HealthConsentNotGiven {
+            get {
+                return ResourceManager.GetString("HealthConsentNotGiven", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We couldn't load your consent. Please reload the page..
+        /// </summary>
+        public static string HealthConsentLoadFailed {
+            get {
+                return ResourceManager.GetString("HealthConsentLoadFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Saved self-assessments: {0}. We delete each one after {1} months..
+        /// </summary>
+        public static string HealthAnswersStoredFormat {
+            get {
+                return ResourceManager.GetString("HealthAnswersStoredFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Withdraw consent and delete answers.
+        /// </summary>
+        public static string HealthWithdraw {
+            get {
+                return ResourceManager.GetString("HealthWithdraw", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete answers.
+        /// </summary>
+        public static string HealthDeleteAnswers {
+            get {
+                return ResourceManager.GetString("HealthDeleteAnswers", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Delete your self-assessment answers?.
+        /// </summary>
+        public static string HealthWithdrawConfirmTitle {
+            get {
+                return ResourceManager.GetString("HealthWithdrawConfirmTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We'll delete all your saved self-assessments. You can't undo this. Your account, programmes and certificates stay as they are..
+        /// </summary>
+        public static string HealthWithdrawConfirmBody {
+            get {
+                return ResourceManager.GetString("HealthWithdrawConfirmBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your answers are deleted and we have no consent to store new ones..
+        /// </summary>
+        public static string HealthWithdrawn {
+            get {
+                return ResourceManager.GetString("HealthWithdrawn", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your answers couldn't be deleted. Please try again..
+        /// </summary>
+        public static string HealthWithdrawFailed {
+            get {
+                return ResourceManager.GetString("HealthWithdrawFailed", resourceCulture);
+            }
+        }
     }
 }

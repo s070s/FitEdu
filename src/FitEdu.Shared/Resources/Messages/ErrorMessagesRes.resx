@@ -459,4 +459,10 @@
   <data name="SubscriptionJustChanged" xml:space="preserve">
     <value>Your subscription just changed. Reload the page and try again.</value>
   </data>
+  <data name="HealthConsentRequired" xml:space="preserve">
+    <value>We need your consent before we store self-assessment answers. Open the self-assessment again to give it.</value>
+  </data>
+  <data name="HealthConsentNotSaved" xml:space="preserve">
+    <value>Your choice couldn't be saved. Please try again.</value>
+  </data>
 </root>

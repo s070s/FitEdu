@@ -44,6 +44,15 @@ public class ProfileConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenProvid
     public Task<ApiActionResult> DeleteAccountAsync(DeleteAccountRequest request)
         => DeleteJsonResultAsync("api/profile", request);
 
+    public Task<HealthConsentDto?> GetHealthConsentAsync()
+        => GetAsync<HealthConsentDto>("api/profile/health-consent");
+
+    public Task<ApiSaveResult<HealthConsentDto>> GiveHealthConsentAsync()
+        => PostSavedAsync<HealthConsentDto>("api/profile/health-consent");
+
+    public Task<ApiActionResult> WithdrawHealthConsentAsync()
+        => DeleteResultAsync("api/profile/health-consent");
+
     public Task<TrainingStatsDto?> GetTrainingStatsAsync()
         => GetAsync<TrainingStatsDto>("api/profile/training-stats");
 }

@@ -16,7 +16,7 @@
                 <span class="bi @CategoryIcons.For(categoryName)" aria-hidden="true"></span> @categoryName
             </span>
         }
-        <h1>@assessment?.Title</h1>
+        <h1 tabindex="-1" @ref="_heading">@assessment?.Title</h1>
     </header>
 
     @if (_loading)
@@ -27,6 +27,29 @@
     {
         <p class="text-danger" role="alert">@_loadError</p>
         <button class="btn btn-secondary" @onclick="GoBack"><span class="bi bi-arrow-left" aria-hidden="true"></span> @AssessmentRes.Back</button>
+    }
+    else if (_consentNeeded)
+    {
+        <section class="health-consent card-surface" aria-labelledby="health-consent-title">
+            <h2 id="health-consent-title" class="health-consent__title">@AssessmentRes.HealthConsentTitle</h2>
+            <p>@AssessmentRes.HealthConsentBody</p>
+            <ul>
+                <li>@AssessmentRes.HealthConsentWhoSees</li>
+                <li>@string.Format(AssessmentRes.HealthConsentKeptFormat, HistoryRetention.Months)</li>
+                <li>@AssessmentRes.HealthConsentWithdraw</li>
+                <li>@AssessmentRes.HealthConsentOptional</li>
+            </ul>
+            <p><a href="/privacy" target="_blank" rel="noopener">@LegalRes.PrivacyTitle</a></p>
+            <p class="health-consent__statement">@AssessmentRes.HealthConsentStatement</p>
+            @if (_consentError is not null)
+            {
+                <p class="text-danger" role="alert">@_consentError</p>
+            }
+            <div class="health-consent__actions">
+                <button type="button" class="btn-cta" @onclick="GiveConsentAsync" disabled="@_savingConsent">@AssessmentRes.HealthConsentAgree</button>
+                <a class="btn-cta btn-cta--ghost" href="/assessments">@AssessmentRes.HealthConsentNotNow</a>
+            </div>
+        </section>
     }
     else if (submitted)
     {

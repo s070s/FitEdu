@@ -174,7 +174,8 @@ public partial class ProfileService(
             user.ParentalConsentGiven,
             user.Goal?.ToString(),
             user.PreferredLanguage,
-            user.LastSeenAt);
+            user.LastSeenAt,
+            user.HealthDataConsentDate);
 
         // Own messages only — the other party's messages in a shared conversation are their
         // personal data, not this user's to export.

@@ -581,5 +581,95 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("PaginationAriaLabel", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your consent comes first.
+        /// </summary>
+        public static string HealthConsentTitle {
+            get {
+                return ResourceManager.GetString("HealthConsentTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Self-assessments can ask about injuries, pain, sleep, stress and nutrition. The law can treat these answers as health data, so we ask for your separate consent before we store them..
+        /// </summary>
+        public static string HealthConsentBody {
+            get {
+                return ResourceManager.GetString("HealthConsentBody", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We use your answers to show you your results. FitEdu administrators can see them too..
+        /// </summary>
+        public static string HealthConsentWhoSees {
+            get {
+                return ResourceManager.GetString("HealthConsentWhoSees", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to We delete each self-assessment after {0} months..
+        /// </summary>
+        public static string HealthConsentKeptFormat {
+            get {
+                return ResourceManager.GetString("HealthConsentKeptFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You can withdraw your consent at any time on your profile page. We then delete your answers..
+        /// </summary>
+        public static string HealthConsentWithdraw {
+            get {
+                return ResourceManager.GetString("HealthConsentWithdraw", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Everything else in FitEdu works without this consent..
+        /// </summary>
+        public static string HealthConsentOptional {
+            get {
+                return ResourceManager.GetString("HealthConsentOptional", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to I consent to FitEdu storing and using my self-assessment answers, including any health data in them..
+        /// </summary>
+        public static string HealthConsentStatement {
+            get {
+                return ResourceManager.GetString("HealthConsentStatement", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to I agree.
+        /// </summary>
+        public static string HealthConsentAgree {
+            get {
+                return ResourceManager.GetString("HealthConsentAgree", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Not now.
+        /// </summary>
+        public static string HealthConsentNotNow {
+            get {
+                return ResourceManager.GetString("HealthConsentNotNow", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your consent couldn't be saved. Please try again..
+        /// </summary>
+        public static string HealthConsentFailed {
+            get {
+                return ResourceManager.GetString("HealthConsentFailed", resourceCulture);
+            }
+        }
     }
 }

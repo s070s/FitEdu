@@ -23,6 +23,7 @@ public class AssessmentFormTests : BunitContext
 {
     private readonly IAssessmentConsumer _assessmentConsumer = Substitute.For<IAssessmentConsumer>();
     private readonly ISubscriptionConsumer _subscriptionConsumer = Substitute.For<ISubscriptionConsumer>();
+    private readonly IProfileConsumer _profileConsumer = Substitute.For<IProfileConsumer>();
     private readonly Guid _assessmentId = Guid.NewGuid();
 
     /// <summary>The shape the API sends: a section outline plus the flat question list.</summary>
@@ -39,6 +40,8 @@ public class AssessmentFormTests : BunitContext
     {
         Services.AddSingleton(_assessmentConsumer);
         Services.AddSingleton(_subscriptionConsumer);
+        Services.AddSingleton(_profileConsumer);
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(DateTime.UtcNow, 0));
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
 
         _subscriptionConsumer.GetStatusAsync().Returns(new UserSubscriptionStatusDto(
@@ -54,6 +57,38 @@ public class AssessmentFormTests : BunitContext
         _assessmentConsumer.LookupAssessmentAsync(_assessmentId, Arg.Any<string>()).Returns(ApiLookup.Found(definition));
 
         return Render<AssessmentForm>(parameters => parameters.Add(page => page.AssessmentId, _assessmentId));
+    }
+
+    [Fact]
+    public void NoConsentYet_AsksBeforeTheFirstQuestion_AndShowsTheFormOnceGiven()
+    {
+        _profileConsumer.GetHealthConsentAsync().Returns(new HealthConsentDto(null, 0));
+        _profileConsumer.GiveHealthConsentAsync().Returns(
+            new ApiSaveResult<HealthConsentDto>(new ApiActionResult(false, HttpStatusCode.Conflict, "Your choice couldn't be saved."), null),
+            new ApiSaveResult<HealthConsentDto>(ApiActionResult.Success, new HealthConsentDto(DateTime.UtcNow, 0)));
+        var cut = RenderWithSchema(SectionedSchema);
+        cut.FindAll("form").ShouldBeEmpty();
+        cut.Find(".health-consent").TextContent.ShouldContain(AssessmentRes.HealthConsentStatement);
+        cut.Find(".health-consent").TextContent.ShouldContain(HistoryRetention.Months.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        cut.Find(".health-consent button").Click();
+        cut.Find(".health-consent [role=alert]").TextContent.ShouldBe("Your choice couldn't be saved.");
+        cut.Find(".health-consent button").Click();
+
+        cut.FindAll(".health-consent").ShouldBeEmpty();
+        cut.FindAll("form").Count.ShouldBe(1);
+        cut.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke());
+    }
+
+    [Fact]
+    public void ConsentCannotBeRead_ShowsAnErrorInsteadOfTheForm()
+    {
+        _profileConsumer.GetHealthConsentAsync().Returns((HealthConsentDto?)null);
+
+        var cut = RenderWithSchema(SectionedSchema);
+
+        cut.FindAll("form").ShouldBeEmpty();
+        cut.Find("[role=alert]").TextContent.ShouldBe(AssessmentRes.FailedToLoadAssessment);
     }
 
     [Theory]
