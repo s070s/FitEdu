@@ -25,6 +25,8 @@ public partial class Billing
     private bool _loading = true;
     private bool _cancelling;
     private bool _isImpersonating;
+    private bool _focusMessage;
+    private ElementReference _messageElement;
     private bool _showCancelConfirm;
     private string? _error;
     private string? _cancelMessage;
@@ -34,6 +36,15 @@ public partial class Billing
     private static readonly int[] PageSizeOptions = [10, 25, 50];
     private string _sortBy = "createdat";
     private string _sortDir = "desc";
+
+    /// <summary>The cancel button is gone after a cancellation, so the keyboard focus moves to the message.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusMessage || _showCancelConfirm || _cancelMessage is null)
+            return;
+        _focusMessage = false;
+        await _messageElement.FocusAsync();
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -124,6 +135,7 @@ public partial class Billing
         {
             _cancelling = false;
             _showCancelConfirm = false;
+            _focusMessage = _cancelSuccess;
         }
     }
 

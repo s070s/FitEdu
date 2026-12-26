@@ -143,7 +143,7 @@ public partial class SubscriptionController : ControllerBase
         // NOTE: signature verification is implemented,
         // but event dispatch is not. Until it is, a real Stripe payment would be verified here and
         // then NOT activate any plan. Implement before going live:
-        //   checkout.session.completed        → SubscriptionService.AssignPlanAsync
+        //   checkout.session.completed        → assign the paid plan (as the mock checkout does)
         //   customer.subscription.updated     → update tier
         //   customer.subscription.deleted     → revert to Free
         LogWebhookVerified(_logger);

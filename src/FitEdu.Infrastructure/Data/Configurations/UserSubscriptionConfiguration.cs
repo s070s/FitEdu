@@ -13,6 +13,9 @@ public class UserSubscriptionConfiguration : IEntityTypeConfiguration<UserSubscr
     {
         builder.HasKey(us => us.Id);
 
+        // Changing a subscription another request has just replaced must fail instead of reporting success.
+        builder.Property(us => us.IsActive).IsConcurrencyToken();
+
         // Relationship: UserSubscription belongs to a User
         builder.HasOne(us => us.User)
             .WithMany(u => u.UserSubscriptions)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,7 +28,7 @@ public class SubscriptionServiceTests
 
     private static SubscriptionService NewService(
         ApplicationDbContext db, bool mockPayment = true, INotificationDispatcher? notifications = null, bool isDevelopment = true,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null, IMemoryCache? cache = null)
     {
         var paymentOptions = Options.Create(new PaymentOptions { MockEnabled = mockPayment });
 
@@ -35,7 +36,7 @@ public class SubscriptionServiceTests
         environment.EnvironmentName = isDevelopment ? Environments.Development : Environments.Production;
 
         return new SubscriptionService(
-            db, NullLogger<SubscriptionService>.Instance, new MemoryCache(new MemoryCacheOptions()),
+            db, NullLogger<SubscriptionService>.Instance, cache ?? new MemoryCache(new MemoryCacheOptions()),
             notifications ?? Substitute.For<INotificationDispatcher>(), paymentOptions, environment, timeProvider ?? TimeProvider.System);
     }
 
@@ -669,18 +670,52 @@ public class SubscriptionServiceTests
         status.Tier.ShouldBe(SubscriptionTier.Pro);
     }
 
-    [Fact]
-    public async Task GetUserStatus_EndingInAMoment_IsNotCachedPastTheEnd()
+    [Theory]
+    [InlineData(10, 10)] // ends sooner than the usual cache time
+    [InlineData(3600, 30)]
+    public async Task GetUserStatus_IsNeverCachedPastTheEndOfThePlan(int secondsLeft, int expectedSeconds)
     {
         var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
-        var end = DateTime.UtcNow.AddMilliseconds(300);
-        await using var db = await DbWithAsync(pro, ActiveSub(pro, end));
-        var service = NewService(db);
-        (await service.GetUserStatusAsync(UserId)).Tier.ShouldBe(SubscriptionTier.Pro);
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, Now.AddSeconds(secondsLeft)));
+        var cache = Substitute.For<IMemoryCache>();
+        var entry = Substitute.For<ICacheEntry>();
+        cache.CreateEntry(Arg.Any<object>()).Returns(entry);
 
-        await Task.Delay(TimeSpan.FromMilliseconds(600));
+        await NewService(db, timeProvider: new FixedTimeProvider(Now), cache: cache).GetUserStatusAsync(UserId);
 
-        (await service.GetUserStatusAsync(UserId)).Tier.ShouldBe(SubscriptionTier.Free);
+        entry.AbsoluteExpirationRelativeToNow.ShouldBe(TimeSpan.FromSeconds(expectedSeconds));
+    }
+
+    /// <summary>Lets another request replace the member's plan just before the first save goes through.</summary>
+    private sealed class PlanReplacedMeanwhile(DbContextOptions<ApplicationDbContext> otherRequest) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var db = new ApplicationDbContext(otherRequest);
+            (await db.UserSubscriptions.SingleAsync(cancellationToken)).IsActive = false;
+            await db.SaveChangesAsync(cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task Cancel_ThePlanWasReplacedMeanwhile_AnswersAConflictInsteadOfSuccess()
+    {
+        var plain = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options;
+        var plus = Plan("Plus", SubscriptionTier.Plus, 9.99m);
+        await using (var seed = new ApplicationDbContext(plain))
+        {
+            seed.AddRange(plus, ActiveSub(plus, Now.AddDays(10)));
+            await seed.SaveChangesAsync();
+        }
+        await using var db = new ApplicationDbContext(
+            new DbContextOptionsBuilder<ApplicationDbContext>(plain).AddInterceptors(new PlanReplacedMeanwhile(plain)).Options);
+
+        var result = await NewService(db, timeProvider: new FixedTimeProvider(Now)).CancelSubscriptionAsync(UserId);
+
+        result.StatusCode.ShouldBe(409);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.SubscriptionJustChanged);
     }
 
     // ---- GetBillingOverviewAsync --------------------------------------------

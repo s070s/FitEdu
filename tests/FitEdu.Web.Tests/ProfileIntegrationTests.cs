@@ -228,7 +228,6 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
             Content = JsonContent.Create(new DeleteAccountRequest(password))
         });
 
-    // The member's own client, with the token an admin gets for "log in as user".
     private static UpdateProfileRequest WithBirthDate(DateOnly? dateOfBirth) =>
         new("Birth", "Date", null, dateOfBirth, UserStatus.Beginner);
 

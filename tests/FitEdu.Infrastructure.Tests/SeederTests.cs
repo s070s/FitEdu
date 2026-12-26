@@ -133,6 +133,22 @@ public sealed class SeederTests : IDisposable
         (await db.SubscriptionPlans.CountAsync(plan => plan.UpdatedAt != null)).ShouldBe(0);
     }
 
+    [Fact]
+    public async Task SubscriptionPlanSeeder_NameTakenByAnotherPlan_LeavesBothAndDoesNotFail()
+    {
+        await using var db = DbContextFactory.CreateSqlite(); // has the unique index on the name
+        await SubscriptionPlanSeeder.SeedAsync(db, NullLogger.Instance);
+        (await db.SubscriptionPlans.SingleAsync(plan => plan.Name == "Pro")).Name = "Pro Monthly";
+        await db.SaveChangesAsync();
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = Guid.NewGuid(), Name = "Pro", Tier = SubscriptionTier.Pro, Price = 30m });
+        await db.SaveChangesAsync();
+
+        await SubscriptionPlanSeeder.SeedAsync(db, NullLogger.Instance);
+
+        var pros = await db.SubscriptionPlans.AsNoTracking().Where(plan => plan.Tier == SubscriptionTier.Pro).ToListAsync();
+        pros.Select(plan => plan.Name).ShouldBe(["Pro", "Pro Monthly"], ignoreOrder: true);
+    }
+
     // ---- BlogArticleSeeder ---------------------------------------------------
 
     [Fact]

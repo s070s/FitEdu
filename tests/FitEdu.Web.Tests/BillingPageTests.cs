@@ -128,6 +128,7 @@ public class BillingPageTests : BunitContext
         page.Find(".btn-warning").Click();
 
         page.WaitForAssertion(() => page.Find(".cancel-msg[role=status]").TextContent.ShouldContain("has been cancelled"));
+        page.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke()); // the button that had the focus is gone
         page.Find(".plan-dates").TextContent.ShouldContain(BillingRes.AccessUntil);
         page.FindAll(".btn-cancel-plan").ShouldBeEmpty();
     }

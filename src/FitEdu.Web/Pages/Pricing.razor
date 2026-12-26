@@ -133,7 +133,8 @@
 
         @if (_actionMessage is not null)
         {
-            <div class="cancel-message @(_actionSucceeded ? "cancel-success" : "cancel-error")" role="@(_actionSucceeded ? "status" : "alert")">
+            <div class="cancel-message @(_actionSucceeded ? "cancel-success" : "cancel-error")" role="@(_actionSucceeded ? "status" : "alert")"
+                 tabindex="-1" @ref="_messageElement">
                 @_actionMessage
             </div>
         }

@@ -22,6 +22,8 @@ public partial class Pricing
     private bool _loading = true;
     private bool _processing;
     private bool _isImpersonating;
+    private bool _focusMessage;
+    private ElementReference _messageElement;
     private bool _showCancelConfirm;
     private string? _error;
     private string? _actionMessage;
@@ -65,6 +67,15 @@ public partial class Pricing
             BillingPeriod.Lifetime => PricingRes.PeriodLifetime,
             _ => PricingRes.PeriodMonthly
         };
+    }
+
+    /// <summary>The cancel button is gone after a cancellation, so the keyboard focus moves to the message.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusMessage || _showCancelConfirm || _actionMessage is null)
+            return;
+        _focusMessage = false;
+        await _messageElement.FocusAsync();
     }
 
     protected override async Task OnInitializedAsync()
@@ -136,6 +147,7 @@ public partial class Pricing
         {
             _processing = false;
             _showCancelConfirm = false;
+            _focusMessage = _actionSucceeded;
         }
     }
 

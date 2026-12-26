@@ -88,7 +88,12 @@ public static partial class SubscriptionPlanSeeder
         {
             var existing = stored.FirstOrDefault(p => p.Id == plan.Id)
                 ?? stored.FirstOrDefault(p => p.Tier == plan.Tier && p.Name == plan.Name);
-            if (existing is not null)
+            if (stored.Exists(p => p != existing && p.Name == plan.Name))
+            {
+                // Plan names are unique: adding or renaming would fail, and with it the start of the app.
+                LogNameTaken(logger, plan.Name);
+            }
+            else if (existing is not null)
             {
                 if (BringUpToDate(existing, plan, now))
                     updated++;
@@ -130,6 +135,9 @@ public static partial class SubscriptionPlanSeeder
     }
 
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Another subscription plan is already called '{PlanName}'; the default plan of that name was left as it is.")]
+    private static partial void LogNameTaken(ILogger logger, string planName);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Subscription plans are up to date.")]
     private static partial void LogUpToDate(ILogger logger);
