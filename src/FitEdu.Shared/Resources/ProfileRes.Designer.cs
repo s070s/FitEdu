@@ -142,15 +142,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Error: {0}.
-        /// </summary>
-        public static string ErrorFormat {
-            get {
-                return ResourceManager.GetString("ErrorFormat", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Error updating profile.
         /// </summary>
         public static string ErrorUpdatingProfile {
@@ -214,15 +205,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Date of Birth:.
-        /// </summary>
-        public static string LabelDateOfBirth {
-            get {
-                return ResourceManager.GetString("LabelDateOfBirth", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Display Name.
         /// </summary>
         public static string LabelDisplayName {
@@ -241,15 +223,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Name:.
-        /// </summary>
-        public static string LabelName {
-            get {
-                return ResourceManager.GetString("LabelName", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to New Password.
         /// </summary>
         public static string LabelNewPassword {
@@ -264,15 +237,6 @@ namespace FitEdu.Shared.Resources {
         public static string Loading {
             get {
                 return ResourceManager.GetString("Loading", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Not specified.
-        /// </summary>
-        public static string NotSpecified {
-            get {
-                return ResourceManager.GetString("NotSpecified", resourceCulture);
             }
         }
         
@@ -430,15 +394,6 @@ namespace FitEdu.Shared.Resources {
         }
 
         /// <summary>
-        ///   Looks up a localized string similar to Current streak.
-        /// </summary>
-        public static string CurrentStreak {
-            get {
-                return ResourceManager.GetString("CurrentStreak", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Looks up a localized string similar to Your training at a glance.
         /// </summary>
         public static string StatsHeading {
@@ -516,6 +471,15 @@ namespace FitEdu.Shared.Resources {
         public static string PreferredLanguageHelp {
             get {
                 return ResourceManager.GetString("PreferredLanguageHelp", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Enter your current password to delete your account..
+        /// </summary>
+        public static string DeleteAccountPasswordRequired {
+            get {
+                return ResourceManager.GetString("DeleteAccountPasswordRequired", resourceCulture);
             }
         }
     }

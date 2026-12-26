@@ -60,15 +60,6 @@
 	<data name="LabelEmail" xml:space="preserve">
 		<value>Email:</value>
 	</data>
-	<data name="LabelName" xml:space="preserve">
-		<value>Ονοματεπώνυμο:</value>
-	</data>
-	<data name="LabelDateOfBirth" xml:space="preserve">
-		<value>Ημ. γέννησης:</value>
-	</data>
-	<data name="NotSpecified" xml:space="preserve">
-		<value>Δεν έχει οριστεί</value>
-	</data>
 	<data name="BtnSaveProfile" xml:space="preserve">
 		<value>Αποθήκευση προφίλ</value>
 	</data>
@@ -112,10 +103,7 @@
 		<value>Ο κωδικός σου άλλαξε.</value>
 	</data>
 	<data name="ErrorChangingPassword" xml:space="preserve">
-		<value>Δεν ήταν δυνατή η αλλαγή του κωδικού. Έλεγξε τον τρέχοντα κωδικό σου και δοκίμασε ξανά.</value>
-	</data>
-	<data name="ErrorFormat" xml:space="preserve">
-		<value>Σφάλμα: {0}</value>
+		<value>Δεν ήταν δυνατή η αλλαγή του κωδικού. Δοκίμασε ξανά.</value>
 	</data>
 	<data name="FailedToLoadProfile" xml:space="preserve">
 		<value>Δεν ήταν δυνατή η φόρτωση του προφίλ σου. Δοκίμασε ξανά.</value>
@@ -133,13 +121,13 @@
 		<value>Διαγραφή του λογαριασμού μου</value>
 	</data>
 	<data name="DeleteAccountDescription" xml:space="preserve">
-		<value>Οριστική διαγραφή του λογαριασμού σου και όλων των σχετικών δεδομένων (εγγραφές, απαντήσεις αξιολογήσεων, πιστοποιητικά, ιστορικό συνομιλιών και κλήσεων, στοιχεία χρέωσης). Αυτή η ενέργεια δεν αναιρείται.</value>
+		<value>Οριστική διαγραφή του λογαριασμού και των δεδομένων σου (προγράμματα και πρόοδος, απαντήσεις αξιολογήσεων, πιστοποιητικά, ιστορικό συνομιλιών και κλήσεων). Τα στοιχεία χρεώσεων διατηρούνται για όσο ορίζει ο νόμος, χωρίς το όνομα ή το email σου. Αυτή η ενέργεια δεν αναιρείται.</value>
 	</data>
 	<data name="DeleteAccountConfirmTitle" xml:space="preserve">
 		<value>Διαγραφή λογαριασμού;</value>
 	</data>
 	<data name="DeleteAccountConfirmBody" xml:space="preserve">
-		<value>Αυτή η ενέργεια διαγράφει οριστικά τον λογαριασμό σου και όλα τα σχετικά δεδομένα. Δεν αναιρείται.</value>
+		<value>Αυτή η ενέργεια διαγράφει οριστικά τον λογαριασμό και τα δεδομένα σου. Δεν αναιρείται. Συμπλήρωσε τον τρέχοντα κωδικό σου για επιβεβαίωση.</value>
 	</data>
 	<data name="ErrorDeletingAccount" xml:space="preserve">
 		<value>Δεν ήταν δυνατή η διαγραφή του λογαριασμού σου. Δοκίμασε ξανά ή επικοινώνησε με την υποστήριξη.</value>
@@ -148,7 +136,7 @@
 		<value>Τα δεδομένα σου</value>
 	</data>
 	<data name="DownloadMyDataDescription" xml:space="preserve">
-		<value>Κατέβασε ένα αντίγραφο των προσωπικών σου δεδομένων: προφίλ, εγγραφές σε προγράμματα, απαντήσεις αξιολογήσεων, πιστοποιητικά, ιστορικό χρέωσης και τα μηνύματά σου στις συνομιλίες.</value>
+		<value>Κατέβασε ένα αντίγραφο των προσωπικών σου δεδομένων: προφίλ και φωτογραφία, προγράμματα, ολοκληρωμένες προπονήσεις, απαντήσεις αξιολογήσεων, κριτικές, live προπονήσεις, πιστοποιητικά, συνδρομές και χρεώσεις, κλήσεις, ειδοποιήσεις και τα μηνύματά σου στις συνομιλίες.</value>
 	</data>
 	<data name="DownloadMyData" xml:space="preserve">
 		<value>Κατέβασε τα δεδομένα σου</value>
@@ -161,9 +149,6 @@
 	</data>
 	<data name="MinutesTrained" xml:space="preserve">
 		<value>Λεπτά προπόνησης</value>
-	</data>
-	<data name="CurrentStreak" xml:space="preserve">
-		<value>Τρέχον σερί</value>
 	</data>
 	<data name="StatsHeading" xml:space="preserve">
 		<value>Η προπόνησή σου με μια ματιά</value>
@@ -191,5 +176,8 @@
 	</data>
 	<data name="PreferredLanguageHelp" xml:space="preserve">
 		<value>Σε αυτή τη γλώσσα βλέπεις τη σελίδα και σου στέλνουμε τα email μας.</value>
+	</data>
+	<data name="DeleteAccountPasswordRequired" xml:space="preserve">
+		<value>Συμπλήρωσε τον τρέχοντα κωδικό σου για να διαγραφεί ο λογαριασμός σου.</value>
 	</data>
 </root>

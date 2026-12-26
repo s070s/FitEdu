@@ -12,8 +12,8 @@ public class ProfileConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenProvid
     public Task<ProfileDto?> GetProfileAsync()
         => GetAsync<ProfileDto>("api/profile");
 
-    public Task<ProfileDto?> UpdateProfileAsync(UpdateProfileRequest request)
-        => PutJsonAsync<UpdateProfileRequest, ProfileDto>("api/profile", request);
+    public Task<ApiSaveResult<ProfileDto>> UpdateProfileAsync(UpdateProfileRequest request)
+        => PutJsonSavedAsync<UpdateProfileRequest, ProfileDto>("api/profile", request);
 
     public async Task<(byte[] Data, string ContentType)?> GetAvatarAsync()
     {
@@ -38,11 +38,11 @@ public class ProfileConsumer(HttpClient http, FitEdu.Web.Services.ApiTokenProvid
         return await PostFormActionAsync("api/profile/avatar", content);
     }
 
-    public Task<bool> ChangePasswordAsync(ChangePasswordRequest request)
-        => PostJsonActionAsync("api/profile/change-password", request);
+    public Task<ApiActionResult> ChangePasswordAsync(ChangePasswordRequest request)
+        => PostJsonResultAsync("api/profile/change-password", request);
 
-    public Task<bool> DeleteAccountAsync()
-        => DeleteAsync("api/profile");
+    public Task<ApiActionResult> DeleteAccountAsync(DeleteAccountRequest request)
+        => DeleteJsonResultAsync("api/profile", request);
 
     public Task<TrainingStatsDto?> GetTrainingStatsAsync()
         => GetAsync<TrainingStatsDto>("api/profile/training-stats");

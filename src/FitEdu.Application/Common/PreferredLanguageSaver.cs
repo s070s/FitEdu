@@ -27,7 +27,8 @@ public static partial class PreferredLanguageSaver
         if (result.Succeeded)
             return true;
 
-        var errors = string.Join(", ", result.Errors.Select(error => error.Description));
+        // The codes only: an Identity description can hold the member's email address.
+        var errors = string.Join(", ", result.Errors.Select(error => error.Code));
         LogSaveFailed(logger, user.Id, errors);
         return false;
     }

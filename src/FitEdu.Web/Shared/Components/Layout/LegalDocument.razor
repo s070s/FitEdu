@@ -24,7 +24,8 @@
 
         <p class="legal-intro">@Intro</p>
 
-        <ol class="legal-sections">
+        @* role="list": Safari drops the list meaning of a list without markers (list-style: none). *@
+        <ol class="legal-sections" role="list">
             @foreach (var section in Sections)
             {
                 <li>

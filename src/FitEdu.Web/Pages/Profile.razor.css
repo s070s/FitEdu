@@ -123,12 +123,6 @@
         overflow-wrap: anywhere;
     }
 
-.btn-cta:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none;
-}
-
 ::deep .card-header {
     min-height: var(--tap-min);
     font-weight: 700;

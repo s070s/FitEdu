@@ -38,7 +38,7 @@ public class ProfileTrainingStatsTests
         var userManager = IdentityMocks.MockUserManager();
         userManager.FindByIdAsync(UserId).Returns(_member);
         return new ProfileService(userManager, Substitute.For<IFileStorage>(), _db,
-            NullLogger<ProfileService>.Instance, new FixedTimeProvider(now));
+            Substitute.For<ILiveConnectionCloser>(), NullLogger<ProfileService>.Instance, new FixedTimeProvider(now));
     }
 
     [Fact]
@@ -50,6 +50,27 @@ public class ProfileTrainingStatsTests
         stats.MinutesTrained.ShouldBe(0);
         stats.CurrentStreak.ShouldBe(0);
         stats.CurrentCourseId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task JoinedCourses_CountsEveryPublishedProgrammeOfTheMemberOnly()
+    {
+        // P08-20: the page counted the joined ones among the first 100 programmes of the catalogue.
+        var active = await AddCourseAsync(lessonCount: 1);
+        var finished = await AddCourseAsync(lessonCount: 1);
+        var hidden = await AddCourseAsync(lessonCount: 1);
+        hidden.IsPublished = false;
+        _db.Enrollments.RemoveRange(_db.Enrollments);
+        _db.Enrollments.AddRange(
+            new Enrollment { UserId = UserId, CourseId = active.Id },
+            new Enrollment { UserId = UserId, CourseId = finished.Id, Status = EnrollmentStatus.Completed },
+            new Enrollment { UserId = UserId, CourseId = hidden.Id },
+            new Enrollment { UserId = "someone-else", CourseId = active.Id });
+        await _db.SaveChangesAsync();
+
+        var stats = await NewService().GetTrainingStatsAsync(UserId);
+
+        stats.JoinedCourses.ShouldBe(2);
     }
 
     [Fact]

@@ -307,6 +307,9 @@ public partial class AdminUserService(
             return ServiceResult<string>.Conflict(error: "User could not be deleted because other data still references the account.");
         }
 
+        // An open chat, call or notification connection must not live on for an account that no longer exists.
+        liveConnectionCloser.CloseAll(userId);
+
         // The account is gone, so its profile photo goes too: a file kept on disk would outlive the erasure.
         if (!string.IsNullOrEmpty(avatarPath))
             await DeleteAvatarFileAsync(avatarPath, userId, cancellationToken);

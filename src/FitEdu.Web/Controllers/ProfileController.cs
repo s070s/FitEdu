@@ -20,7 +20,8 @@ namespace FitEdu.Web.Controllers;
 [Tags("Profile")]
 [ProducesResponseType(StatusCodes.Status400BadRequest)]
 [ProducesResponseType(StatusCodes.Status404NotFound)]
-public class ProfileController(IProfileService profileService, IAdminUserService adminUserService) : ControllerBase
+public class ProfileController(
+    IProfileService profileService, IAdminUserService adminUserService, TimeProvider timeProvider) : ControllerBase
 {
     private static readonly System.Text.Json.JsonSerializerOptions ExportJsonOptions = new() { WriteIndented = true };
 
@@ -84,13 +85,14 @@ public class ProfileController(IProfileService profileService, IAdminUserService
     }
 
     /// <summary>
-    /// Change password.
+    /// Change password. Ends every session of the member, this one included, so the caller signs in again.
     /// </summary>
     [HttpPost("change-password")]
+    [NotWhileImpersonating]
     [EnableRateLimiting("sensitive")]
-    public async Task<ActionResult<bool>> ChangePassword([FromBody] ChangePasswordRequest request)
+    public async Task<ActionResult<bool>> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await profileService.ChangePasswordAsync(UserId, request);
+        var result = await profileService.ChangePasswordAsync(UserId, request, cancellationToken);
         return result.ToActionResult(this);
     }
 
@@ -98,13 +100,19 @@ public class ProfileController(IProfileService profileService, IAdminUserService
     /// COMP-3: self-service erasure — permanently deletes the current user's own account and
     /// associated data (chat/call history, certificates, enrollments; everything else cascades).
     /// Reuses the same deletion logic the admin "GDPR data deletion" action uses, so an admin
-    /// account is rejected here too (AdminUserService.DeleteUserAsync's own guard).
+    /// account is rejected here too (AdminUserService.DeleteUserAsync's own guard). The body carries the
+    /// current password.
     /// </summary>
     [HttpDelete]
+    [NotWhileImpersonating]
     [EnableRateLimiting("sensitive")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<string>> DeleteAccount(CancellationToken cancellationToken = default)
+    public async Task<ActionResult<string>> DeleteAccount([FromBody] DeleteAccountRequest request, CancellationToken cancellationToken = default)
     {
+        var passwordCheck = await profileService.ConfirmPasswordAsync(UserId, request.CurrentPassword);
+        if (!passwordCheck.IsSuccess)
+            return Problem(detail: passwordCheck.ErrorMessage, statusCode: passwordCheck.StatusCode);
+
         var result = await adminUserService.DeleteUserAsync(UserId, cancellationToken);
         // API-8: every other DELETE in the codebase returns 204.
         return result.IsSuccess ? NoContent() : result.ToActionResult(this);
@@ -112,10 +120,12 @@ public class ProfileController(IProfileService profileService, IAdminUserService
 
     /// <summary>
     /// COMP-4: GDPR access/portability — downloads the current user's personal data (profile,
-    /// consent record, enrollments, assessment submissions, certificates, billing history, and
-    /// their own chat messages) as a single JSON file.
+    /// consent record and photo, enrollments, completed lessons, reviews, live classes, assessment submissions,
+    /// certificates, subscriptions, billing history, calls, notifications and their own chat messages) as a
+    /// single JSON file.
     /// </summary>
     [HttpGet("export")]
+    [NotWhileImpersonating]
     [EnableRateLimiting("sensitive")]
     public async Task<IActionResult> ExportMyData(CancellationToken cancellationToken = default)
     {
@@ -124,7 +134,7 @@ public class ProfileController(IProfileService profileService, IAdminUserService
             return NotFound();
 
         var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, ExportJsonOptions);
-        return File(json, "application/json", $"fitedu-my-data-{DateTime.UtcNow:yyyy-MM-dd}.json");
+        return File(json, "application/json", $"fitedu-my-data-{SiteClock.Today(timeProvider):yyyy-MM-dd}.json");
     }
 
     /// <summary>

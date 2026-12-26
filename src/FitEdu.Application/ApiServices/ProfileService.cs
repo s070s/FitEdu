@@ -15,6 +15,7 @@ public partial class ProfileService(
     UserManager<ApplicationUser> userManager,
     IFileStorage fileStorage,
     IApplicationDbContext db,
+    ILiveConnectionCloser liveConnectionCloser,
     ILogger<ProfileService> logger,
     TimeProvider timeProvider) : IProfileService
 {
@@ -34,10 +35,15 @@ public partial class ProfileService(
         if (user is null)
             return ServiceResult<ProfileDto>.NotFound();
 
+        // A date that is already stored never blocks a save of the other fields; only a new one is checked.
+        var hasNewBirthDate = request.DateOfBirth is not null && request.DateOfBirth != user.DateOfBirth;
+        if (hasNewBirthDate && !SignUpAge.IsOldEnough(request.DateOfBirth!.Value, SiteClock.Today(timeProvider)))
+            return ServiceResult<ProfileDto>.BadRequest(error: ErrorMessagesRes.MemberMinimumAge);
+
         user.FirstName = request.FirstName.Trim();
         user.LastName = request.LastName.Trim();
         user.DisplayName = request.DisplayName?.Trim();
-        user.DateOfBirth = request.DateOfBirth;
+        user.DateOfBirth = request.DateOfBirth ?? user.DateOfBirth;
         user.Status = request.Status == UserStatus.Unknown ? UserStatus.Beginner : request.Status;
         user.Goal = request.Goal;
         if (request.PreferredLanguage is not null)
@@ -100,7 +106,8 @@ public partial class ProfileService(
         return await fileStorage.GetFileAsync(user.AvatarPath);
     }
 
-    public async Task<ServiceResult<bool>> ChangePasswordAsync(string userId, ChangePasswordRequest request)
+    public async Task<ServiceResult<bool>> ChangePasswordAsync(
+        string userId, ChangePasswordRequest request, CancellationToken cancellationToken = default)
     {
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
@@ -108,9 +115,31 @@ public partial class ProfileService(
 
         var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
-            return ServiceResult<bool>.BadRequest(error: string.Join(", ", result.Errors.Select(e => e.Description)));
+        {
+            var isWrongPassword = result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch));
+            return ServiceResult<bool>.BadRequest(error: isWrongPassword
+                ? ErrorMessagesRes.CurrentPasswordIncorrect
+                : string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
 
+        // The change rotated the security stamp, so every signed-in cookie and access token stops working. The
+        // refresh tokens and the open live connections end with them, as after an admin's password reset.
+        await RefreshTokenRevocation.RevokeActiveTokensAsync(db, userId, cancellationToken);
+        liveConnectionCloser.CloseAll(userId);
+
+        LogPasswordChanged(logger, userId);
         return ServiceResult<bool>.NoContent();
+    }
+
+    public async Task<ServiceResult<bool>> ConfirmPasswordAsync(string userId, string currentPassword)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null)
+            return ServiceResult<bool>.NotFound();
+
+        return await userManager.CheckPasswordAsync(user, currentPassword)
+            ? ServiceResult<bool>.Ok(true)
+            : ServiceResult<bool>.BadRequest(error: ErrorMessagesRes.CurrentPasswordIncorrect);
     }
 
     public async Task<MyDataExportDto?> ExportMyDataAsync(string userId, CancellationToken cancellationToken = default)
@@ -118,6 +147,9 @@ public partial class ProfileService(
         var user = await userManager.FindByIdAsync(userId);
         if (user is null)
             return null;
+
+        // Every title comes in the member's language.
+        var isEl = Localized.IsEl(user.PreferredLanguage);
 
         var profile = new ProfileExportDto(
             user.Email ?? "",
@@ -131,18 +163,49 @@ public partial class ProfileService(
             user.GdprConsentDate,
             user.ParentalConsentGiven,
             user.Goal?.ToString(),
-            user.PreferredLanguage);
+            user.PreferredLanguage,
+            user.LastSeenAt);
 
-        var enrollments = await db.Enrollments
+        // Own messages only — the other party's messages in a shared conversation are their
+        // personal data, not this user's to export.
+        var chatMessages = await db.ChatMessages
             .AsNoTracking()
-            .Include(e => e.Course)
-            .Where(e => e.UserId == userId)
-            .Select(e => new EnrollmentExportDto(e.Course.TitleEn, e.EnrolledAt, e.Status.ToString(), e.CompletedAt))
+            .Where(m => m.SenderId == userId)
+            .Select(m => new ChatMessageExportDto(m.ConversationId, m.Content, m.SentAt))
             .ToListAsync(cancellationToken);
 
-        // P07-19: the answers come with their question labels, in the member's language, from the schema they answered.
-        var isEl = Localized.IsEl(user.PreferredLanguage);
-        var submissionRows = await db.AssessmentSubmissions
+        return new MyDataExportDto(
+            profile,
+            await ExportEnrollmentsAsync(userId, isEl, cancellationToken),
+            await ExportSubmissionsAsync(userId, isEl, cancellationToken),
+            await ExportCertificatesAsync(userId, isEl, cancellationToken),
+            await ExportBillingAsync(userId, cancellationToken),
+            chatMessages,
+            await ExportLessonCompletionsAsync(userId, isEl, cancellationToken),
+            await ExportReviewsAsync(userId, isEl, cancellationToken),
+            await ExportLiveClassesAsync(userId, isEl, cancellationToken),
+            await ExportSubscriptionsAsync(userId, cancellationToken),
+            await ExportCallsAsync(userId, cancellationToken),
+            await ExportNotificationsAsync(userId, cancellationToken),
+            await ExportPhotoAsync(user.AvatarPath, cancellationToken));
+    }
+
+    private async Task<List<EnrollmentExportDto>> ExportEnrollmentsAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        var rows = await db.Enrollments
+            .AsNoTracking()
+            .Where(e => e.UserId == userId)
+            .Select(e => new { e.Course.TitleEn, e.Course.TitleEl, e.EnrolledAt, e.Status, e.CompletedAt })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(e => new EnrollmentExportDto(Localized.Pick(isEl, e.TitleEn, e.TitleEl), e.EnrolledAt, e.Status.ToString(), e.CompletedAt))
+            .ToList();
+    }
+
+    // P07-19: the answers come with their question labels, in the member's language, from the schema they answered.
+    private async Task<List<AssessmentSubmissionExportDto>> ExportSubmissionsAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        var rows = await db.AssessmentSubmissions
             .AsNoTracking()
             .Where(s => s.UserId == userId)
             .Select(s => new
@@ -155,35 +218,117 @@ public partial class ProfileService(
                 SchemaJson = s.SchemaSnapshotJson ?? s.AssessmentDefinition.SchemaJson
             })
             .ToListAsync(cancellationToken);
-        var submissions = submissionRows
+        return rows
             .Select(s => new AssessmentSubmissionExportDto(
                 Localized.Pick(isEl, s.TitleEn, s.TitleEl), s.AnswersJson, s.SummaryJson, s.SubmittedAt,
                 AssessmentAnswerRows.Build(s.AnswersJson, s.SchemaJson, isEl)))
             .ToList();
+    }
 
-        var certificates = await db.Certificates
+    private async Task<List<CertificateExportDto>> ExportCertificatesAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        var rows = await db.Certificates
             .AsNoTracking()
             .Where(c => c.UserId == userId)
-            .Select(c => new CertificateExportDto(c.CourseTitleEn, c.VerificationId, c.IssuedAt, c.Status.ToString()))
+            .Select(c => new { c.CourseTitleEn, c.CourseTitleEl, c.VerificationId, c.IssuedAt, c.Status, c.RecipientName })
             .ToListAsync(cancellationToken);
+        return rows
+            .Select(c => new CertificateExportDto(
+                Localized.Pick(isEl, c.CourseTitleEn, c.CourseTitleEl), c.VerificationId, c.IssuedAt, c.Status.ToString(), c.RecipientName))
+            .ToList();
+    }
 
-        var billing = await db.BillingTransactions
+    private Task<List<BillingTransactionExportDto>> ExportBillingAsync(string userId, CancellationToken cancellationToken) =>
+        db.BillingTransactions
             .AsNoTracking()
-            .Include(t => t.SubscriptionPlan)
             .Where(t => t.UserId == userId)
             .Select(t => new BillingTransactionExportDto(
                 t.SubscriptionPlan.Name, t.Amount, t.Currency, t.Type.ToString(), t.Description, t.CreatedAt))
             .ToListAsync(cancellationToken);
 
-        // Own messages only — the other party's messages in a shared conversation are their
-        // personal data, not this user's to export.
-        var chatMessages = await db.ChatMessages
+    private async Task<List<LessonCompletionExportDto>> ExportLessonCompletionsAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        var rows = await db.LessonCompletions
             .AsNoTracking()
-            .Where(m => m.SenderId == userId)
-            .Select(m => new ChatMessageExportDto(m.ConversationId, m.Content, m.SentAt))
+            .Where(c => c.UserId == userId)
+            .OrderBy(c => c.CompletedAt)
+            .Select(c => new { c.Lesson.TitleEn, c.Lesson.TitleEl, c.CompletedAt })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(c => new LessonCompletionExportDto(Localized.Pick(isEl, c.TitleEn, c.TitleEl), c.CompletedAt))
+            .ToList();
+    }
+
+    private async Task<List<CourseReviewExportDto>> ExportReviewsAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        // The programme of a review can be gone; the review is still the member's.
+        var rows = await db.CourseReviews
+            .AsNoTracking()
+            .Where(r => r.UserId == userId)
+            .Select(r => new
+            {
+                TitleEn = r.Course == null ? null : r.Course.TitleEn,
+                TitleEl = r.Course == null ? null : r.Course.TitleEl,
+                r.Rating,
+                r.Body,
+                r.Status,
+                r.CreatedAt,
+                r.UpdatedAt
+            })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(r => new CourseReviewExportDto(
+                Localized.Pick(isEl, r.TitleEn, r.TitleEl), r.Rating, r.Body, r.Status.ToString(), r.CreatedAt, r.UpdatedAt))
+            .ToList();
+    }
+
+    private async Task<List<LiveClassExportDto>> ExportLiveClassesAsync(string userId, bool isEl, CancellationToken cancellationToken)
+    {
+        var rows = await db.SessionRegistrations
+            .AsNoTracking()
+            .Where(r => r.UserId == userId)
+            .Select(r => new { r.Session!.TitleEn, r.Session.TitleEl, r.Session.StartsAtUtc, r.RegisteredAt })
+            .ToListAsync(cancellationToken);
+        return rows
+            .Select(r => new LiveClassExportDto(Localized.Pick(isEl, r.TitleEn, r.TitleEl), r.StartsAtUtc, r.RegisteredAt))
+            .ToList();
+    }
+
+    private Task<List<SubscriptionExportDto>> ExportSubscriptionsAsync(string userId, CancellationToken cancellationToken) =>
+        db.UserSubscriptions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId)
+            .Select(s => new SubscriptionExportDto(s.SubscriptionPlan.Name, s.StartedAt, s.ExpiresAt, s.CancelledAt, s.IsActive))
             .ToListAsync(cancellationToken);
 
-        return new MyDataExportDto(profile, enrollments, submissions, certificates, billing, chatMessages);
+    // The member's own part in each call; who else took part is the other people's data.
+    private Task<List<CallExportDto>> ExportCallsAsync(string userId, CancellationToken cancellationToken) =>
+        db.CallParticipants
+            .AsNoTracking()
+            .Where(p => p.UserId == userId)
+            .Select(p => new CallExportDto(
+                p.CallSession!.InitiatorId == userId, p.Status.ToString(), p.InvitedAt, p.JoinedAt, p.LeftAt))
+            .ToListAsync(cancellationToken);
+
+    private Task<List<NotificationExportDto>> ExportNotificationsAsync(string userId, CancellationToken cancellationToken) =>
+        db.Notifications
+            .AsNoTracking()
+            .Where(n => n.UserId == userId)
+            .Select(n => new NotificationExportDto(n.Type.ToString(), n.LinkUrl, n.IsRead, n.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+    private async Task<ProfilePhotoExportDto?> ExportPhotoAsync(string? avatarPath, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(avatarPath) || !fileStorage.FileExists(avatarPath))
+            return null;
+
+        var (stream, contentType) = await fileStorage.GetFileAsync(avatarPath, cancellationToken);
+        await using (stream)
+        {
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken);
+            return new ProfilePhotoExportDto(contentType, buffer.ToArray());
+        }
     }
 
     public async Task<TrainingStatsDto> GetTrainingStatsAsync(string userId, CancellationToken cancellationToken = default)
@@ -206,10 +351,15 @@ public partial class ProfileService(
             .Select(e => (Guid?)e.CourseId)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // Every published programme the member has joined, finished ones included.
+        var joinedCourses = await db.Enrollments
+            .AsNoTracking()
+            .CountAsync(e => e.UserId == userId && e.Course.IsPublished, cancellationToken);
+
         var user = await userManager.FindByIdAsync(userId);
         var level = user is null ? null : CourseLevelFor(user.Status);
 
-        return new TrainingStatsDto(completions.Count, minutesTrained, currentStreak, currentCourseId, user?.Goal, level);
+        return new TrainingStatsDto(completions.Count, minutesTrained, currentStreak, currentCourseId, user?.Goal, level, joinedCourses);
     }
 
     /// <summary>
@@ -259,4 +409,7 @@ public partial class ProfileService(
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to persist avatar path for user {UserId}: {Errors}")]
     private static partial void LogAvatarPathPersistFailed(ILogger logger, string userId, string errors);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} changed their own password; their other sessions were ended")]
+    private static partial void LogPasswordChanged(ILogger logger, string userId);
 }

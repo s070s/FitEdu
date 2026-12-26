@@ -432,4 +432,13 @@
   <data name="VideoUrlMustBeHttp" xml:space="preserve">
     <value>Ο σύνδεσμος του βίντεο πρέπει να ξεκινά με http:// ή https://.</value>
   </data>
+  <data name="CurrentPasswordIncorrect" xml:space="preserve">
+    <value>Ο τρέχων κωδικός σου δεν είναι σωστός.</value>
+  </data>
+  <data name="MemberMinimumAge" xml:space="preserve">
+    <value>Τα μέλη πρέπει να είναι τουλάχιστον 15 ετών. Έλεγξε την ημερομηνία γέννησης.</value>
+  </data>
+  <data name="NotWhileImpersonating" xml:space="preserve">
+    <value>Αυτό δεν γίνεται όσο ισχύει η σύνδεση ως χρήστης.</value>
+  </data>
 </root>

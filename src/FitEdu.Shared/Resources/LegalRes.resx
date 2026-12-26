@@ -59,7 +59,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="LastUpdated" xml:space="preserve">
-    <value>Last updated: October 2026</value>
+    <value>Last updated: December 2026</value>
   </data>
   <data name="EducationalNoticeTitle" xml:space="preserve">
     <value>Student project</value>
@@ -77,7 +77,7 @@
     <value>What data we collect</value>
   </data>
   <data name="PrivacyDataBody" xml:space="preserve">
-    <value>When you create an account we store your name, email address, date of birth, training level, the language you read FitEdu in (English or Greek, used for the site and our emails to you) and, if you choose them, a training goal and a profile photo. As you train we store the programmes you join, the workouts and lessons you complete, your self-assessment answers and results, your programme reviews, the live classes you sign up for, any certificates you earn, and your subscription and billing history. If you use chat or video calls we store your messages and the call history (who took part and when). We also record when you gave consent and technical audit details such as who created or last changed a record.</value>
+    <value>When you create an account we store your name, email address, date of birth, training level, the language you read FitEdu in (English or Greek, used for the site and our emails to you) and, if you choose them, a training goal and a profile photo. As you train we store the programmes you join, the workouts and lessons you complete, your self-assessment answers and results, your programme reviews, the live classes you sign up for, any certificates you earn, and your subscription and billing history. If you use chat or video calls we store your messages and the call history (who took part and when). We keep the notifications we send you and the time you were last online. We also record when you gave consent and technical audit details such as who created or last changed a record.</value>
   </data>
   <data name="PrivacyPurposeTitle" xml:space="preserve">
     <value>Why we process your data</value>
@@ -89,13 +89,13 @@
     <value>Health-related self-assessment data</value>
   </data>
   <data name="PrivacySpecialBody" xml:space="preserve">
-    <value>Some self-assessments ask about injuries, pain, balance, sleep, stress and nutrition. Data-protection law can treat these answers as health data, a special category. We use them only to show you your results, we ask for your consent when you sign up, and they are deleted together with your account. The AI coach answers your questions without saving them to your account. Self-assessments are not a medical screening: if you have symptoms such as chest pain, dizziness or an injury, see a doctor rather than relying on the platform.</value>
+    <value>Some self-assessments ask about injuries, pain, balance, sleep, stress and nutrition. Data-protection law can treat these answers as health data, a special category. We use them only to show you your results, we ask for your consent when you sign up, and they are deleted together with your account. The AI coach answers your questions without saving them to your account; to answer, it can look up your programmes, progress, self-assessment dates and plan. It runs on our own server, so your questions are not sent to an outside AI service. Self-assessments are not a medical screening: if you have symptoms such as chest pain, dizziness or an injury, see a doctor rather than relying on the platform.</value>
   </data>
   <data name="PrivacyRetentionTitle" xml:space="preserve">
     <value>How long we keep your data</value>
   </data>
   <data name="PrivacyRetentionBody" xml:space="preserve">
-    <value>We keep your data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages, call history and billing records. Because FitEdu is a student project, the database may also be reset from time to time.</value>
+    <value>We keep your data for as long as your account exists. When you delete your account, we remove your personal data together with the records tied to it: the programmes you've joined and your workout progress, self-assessment answers, certificates, chat messages and call history. Billing records are the exception: tax rules require us to keep them for five full years after the end of the year they belong to, so we detach them from you (they hold no name or email) and delete them after that. The log of administrator actions keeps only an account number. Because FitEdu is a student project, the database may also be reset from time to time.</value>
   </data>
   <data name="PrivacyRightsTitle" xml:space="preserve">
     <value>Your rights</value>
@@ -107,7 +107,7 @@
     <value>Cookies</value>
   </data>
   <data name="PrivacyCookiesBody" xml:space="preserve">
-    <value>We use only essential cookies: one to keep you logged in, one to keep an administrator logged in as another user, and one to remember your language choice. We do not use analytics, advertising or third-party tracking cookies.</value>
+    <value>We use only essential cookies: one to keep you logged in, one to keep an administrator logged in as another user, one to remember your language choice and one that protects the forms you send from misuse. We do not use analytics, advertising or third-party tracking cookies.</value>
   </data>
   <data name="PrivacyContactTitle" xml:space="preserve">
     <value>Contact and changes</value>
@@ -131,7 +131,7 @@
     <value>Your account</value>
   </data>
   <data name="TermsAccountsBody" xml:space="preserve">
-    <value>You are responsible for the accuracy of the details you provide and for keeping your password secure. You must be old enough under your local law to consent to using an online service; where a parent's or guardian's consent is required, you confirm you have it.</value>
+    <value>You are responsible for the accuracy of the details you provide and for keeping your password secure. You must be at least 15 years old to have an account.</value>
   </data>
   <data name="TermsAcceptableTitle" xml:space="preserve">
     <value>Acceptable use</value>

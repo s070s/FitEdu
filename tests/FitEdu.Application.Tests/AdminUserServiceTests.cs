@@ -172,6 +172,21 @@ public class AdminUserServiceTests
     }
 
     [Fact]
+    public async Task DeleteUser_ClosesTheLiveConnectionsOfTheDeletedAccount()
+    {
+        await using var db = DbContextFactory.CreateSqlite();
+        db.Users.Add(NewUser("member"));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var closer = Substitute.For<ILiveConnectionCloser>();
+
+        var result = await NewService(db, UserManagerOver(db), liveConnectionCloser: closer, actingAdminId: "member").DeleteUserAsync("member");
+
+        result.IsSuccess.ShouldBeTrue();
+        closer.Received(1).CloseAll("member");
+    }
+
+    [Fact]
     public async Task DeleteUser_OwnAccount_LogsASelfErasureNotAnAdminAction()
     {
         await using var db = DbContextFactory.CreateSqlite();

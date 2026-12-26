@@ -60,15 +60,6 @@
 	<data name="LabelEmail" xml:space="preserve">
 		<value>Email:</value>
 	</data>
-	<data name="LabelName" xml:space="preserve">
-		<value>Name:</value>
-	</data>
-	<data name="LabelDateOfBirth" xml:space="preserve">
-		<value>Date of birth:</value>
-	</data>
-	<data name="NotSpecified" xml:space="preserve">
-		<value>Not specified</value>
-	</data>
 	<data name="BtnSaveProfile" xml:space="preserve">
 		<value>Save profile</value>
 	</data>
@@ -112,10 +103,7 @@
 		<value>Password changed.</value>
 	</data>
 	<data name="ErrorChangingPassword" xml:space="preserve">
-		<value>Couldn't change your password. Check your current password and try again.</value>
-	</data>
-	<data name="ErrorFormat" xml:space="preserve">
-		<value>Error: {0}</value>
+		<value>Couldn't change your password. Please try again.</value>
 	</data>
 	<data name="FailedToLoadProfile" xml:space="preserve">
 		<value>Couldn't load your profile. Please try again.</value>
@@ -127,19 +115,19 @@
 		<value>Uploading…</value>
 	</data>
 	<data name="DangerZone" xml:space="preserve">
-		<value>Danger zone</value>
+		<value>Delete account</value>
 	</data>
 	<data name="DeleteAccount" xml:space="preserve">
 		<value>Delete my account</value>
 	</data>
 	<data name="DeleteAccountDescription" xml:space="preserve">
-		<value>Permanently delete your account and all associated data (programme enrolments, self-assessment answers, certificates, chat and call history, billing records). This can't be undone.</value>
+		<value>Permanently delete your account and your data (joined programmes and progress, self-assessment answers, certificates, chat and call history). Billing records are kept for the period the law sets, without your name or email. This can't be undone.</value>
 	</data>
 	<data name="DeleteAccountConfirmTitle" xml:space="preserve">
 		<value>Delete your account?</value>
 	</data>
 	<data name="DeleteAccountConfirmBody" xml:space="preserve">
-		<value>This permanently deletes your account and all associated data. It can't be undone.</value>
+		<value>This permanently deletes your account and your data. It can't be undone. Enter your current password to confirm.</value>
 	</data>
 	<data name="ErrorDeletingAccount" xml:space="preserve">
 		<value>Couldn't delete your account. Please try again or contact support.</value>
@@ -148,7 +136,7 @@
 		<value>Your data</value>
 	</data>
 	<data name="DownloadMyDataDescription" xml:space="preserve">
-		<value>Download a copy of your personal data: profile, programme enrolments, self-assessment answers, certificates, billing history and your chat messages.</value>
+		<value>Download a copy of your personal data: profile and photo, joined programmes, completed workouts, self-assessment answers, reviews, live classes, certificates, subscriptions and billing history, calls, notifications and your chat messages.</value>
 	</data>
 	<data name="DownloadMyData" xml:space="preserve">
 		<value>Download my data</value>
@@ -161,9 +149,6 @@
 	</data>
 	<data name="MinutesTrained" xml:space="preserve">
 		<value>Minutes trained</value>
-	</data>
-	<data name="CurrentStreak" xml:space="preserve">
-		<value>Current streak</value>
 	</data>
 	<data name="StatsHeading" xml:space="preserve">
 		<value>Your training at a glance</value>
@@ -191,5 +176,8 @@
 	</data>
 	<data name="PreferredLanguageHelp" xml:space="preserve">
 		<value>The site and the emails we send you use this language.</value>
+	</data>
+	<data name="DeleteAccountPasswordRequired" xml:space="preserve">
+		<value>Enter your current password to delete your account.</value>
 	</data>
 </root>

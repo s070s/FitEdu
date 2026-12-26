@@ -9,11 +9,11 @@ namespace FitEdu.Web.Consumers;
 public interface IProfileConsumer
 {
     Task<ProfileDto?> GetProfileAsync();
-    Task<ProfileDto?> UpdateProfileAsync(UpdateProfileRequest request);
+    Task<ApiSaveResult<ProfileDto>> UpdateProfileAsync(UpdateProfileRequest request);
     Task<(byte[] Data, string ContentType)?> GetAvatarAsync();
     Task<bool> UploadAvatarAsync(IBrowserFile file);
-    Task<bool> ChangePasswordAsync(ChangePasswordRequest request);
-    Task<bool> DeleteAccountAsync();
+    Task<ApiActionResult> ChangePasswordAsync(ChangePasswordRequest request);
+    Task<ApiActionResult> DeleteAccountAsync(DeleteAccountRequest request);
 
     /// <summary>The member's training stats for the home dashboard, or null when unavailable.</summary>
     Task<TrainingStatsDto?> GetTrainingStatsAsync();

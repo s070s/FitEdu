@@ -115,9 +115,7 @@ public partial class AuthApiService(
         });
     }
 
-    // A sign-up needs a date of birth and an age of RegisterRequestDto.MinimumSignUpAge, counted on the members'
-    // date. A date in the future is also too young, and comparing dates avoids age arithmetic on a far-future
-    // year. Null when the date is fine, otherwise the refusal to return (no account is created).
+    // A sign-up needs a date of birth and the minimum age (SignUpAge), counted on the members' date. Null when the date is fine, otherwise the refusal to return (no account is created).
     private AuthResponseDto? CheckSignUpAge(DateOnly? dateOfBirth)
     {
         if (dateOfBirth is null)
@@ -130,8 +128,7 @@ public partial class AuthApiService(
             };
         }
 
-        var latestAllowedBirthDate = SiteClock.Today(timeProvider).AddYears(-RegisterRequestDto.MinimumSignUpAge);
-        if (dateOfBirth.Value <= latestAllowedBirthDate)
+        if (SignUpAge.IsOldEnough(dateOfBirth.Value, SiteClock.Today(timeProvider)))
             return null;
 
         return new AuthResponseDto

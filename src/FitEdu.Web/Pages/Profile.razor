@@ -14,8 +14,8 @@
                 <h1>@ProfileRes.Heading</h1>
                 @if (_loadError is not null)
                 {
-                    <p class="text-danger">@_loadError</p>
-                    <button class="btn btn-secondary" @onclick="LoadProfileAsync">@GlobalRes.TryAgain</button>
+                    <p class="text-danger" role="alert">@_loadError</p>
+                    <button type="button" class="btn-cta btn-cta--ghost" @onclick="LoadPageAsync">@GlobalRes.TryAgain</button>
                 }
                 else
                 {
@@ -59,7 +59,7 @@
                 {
                     <section class="profile-stats" aria-labelledby="profile-stats-heading">
                         <h2 id="profile-stats-heading" class="visually-hidden">@ProfileRes.StatsHeading</h2>
-                        @if (_enrolledCourses is { } courses)
+                        @if (_joinedCourses is { } courses)
                         {
                             <StatTile Value="@courses.ToString()" Label="@ProfileRes.StatsCourses" Icon="bi-collection-play" />
                         }
@@ -73,6 +73,8 @@
                         }
                     </section>
                 }
+
+                @MessageFor(MessagePlace.Page)
 
                 <FormCardSection Title="@ProfileRes.BasicInformation"
                                  IsCollapsible="true"
@@ -94,9 +96,26 @@
                             </div>
                         </div>
 
+                        <div class="profile-fields-row">
+                            <div class="mb-3">
+                                <label class="form-label" for="profile-first-name">@GlobalRes.Label_Info_FirstName</label>
+                                <input id="profile-first-name" type="text" class="form-control" autocomplete="given-name" maxlength="@MaxNameLength" required @bind="firstName" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label" for="profile-last-name">@GlobalRes.Label_Info_LastName</label>
+                                <input id="profile-last-name" type="text" class="form-control" autocomplete="family-name" maxlength="@MaxNameLength" required @bind="lastName" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label" for="profile-date-of-birth">@GlobalRes.Label_Info_DateOfBirth</label>
+                            <input id="profile-date-of-birth" type="date" class="form-control" autocomplete="bday" @bind="dateOfBirth" />
+                        </div>
+
                         <div class="mb-3">
                             <label class="form-label" for="profile-display-name">@ProfileRes.LabelDisplayName</label>
-                            <input id="profile-display-name" type="text" class="form-control" @bind="displayName" placeholder="@profile.Email" />
+                            <input id="profile-display-name" type="text" class="form-control" maxlength="@MaxNameLength" @bind="displayName" placeholder="@profile.Email" />
                         </div>
 
                         <div class="profile-fields-row">
@@ -138,53 +157,53 @@
 
                         <dl class="profile-facts">
                             <div><dt>@ProfileRes.LabelEmail</dt><dd>@profile.Email</dd></div>
-                            <div><dt>@ProfileRes.LabelName</dt><dd>@profile.FirstName @profile.LastName</dd></div>
-                            <div><dt>@ProfileRes.LabelDateOfBirth</dt><dd>@(profile.DateOfBirth?.ToString("d") ?? ProfileRes.NotSpecified)</dd></div>
                         </dl>
+
+                        @MessageFor(MessagePlace.Details)
 
                         <button type="button" class="btn-cta" @onclick="UpdateProfile" disabled="@isSaving">@ProfileRes.BtnSaveProfile</button>
                     </ChildContent>
                 </FormCardSection>
 
-                <FormCardSection Title="@ProfileRes.ChangePassword"
-                                 IsCollapsible="true"
-                                 InitiallyExpanded="false"
-                                 CssClass="card mb-3">
-                    <ChildContent>
-                        <form @onsubmit="ChangePassword" @onsubmit:preventDefault="true">
-                            <div class="mb-3">
-                                <label class="form-label" for="profile-current-password">@ProfileRes.LabelCurrentPassword</label>
-                                <input id="profile-current-password" type="password" class="form-control" autocomplete="current-password" @bind="currentPassword" />
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label" for="profile-new-password">@ProfileRes.LabelNewPassword</label>
-                                <input id="profile-new-password" type="password" class="form-control" autocomplete="new-password"
-                                       aria-describedby="profile-password-help" @bind="newPassword" />
-                                <div class="form-text" id="profile-password-help">@GlobalRes.PasswordRulesHint</div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label" for="profile-confirm-password">@ProfileRes.LabelConfirmNewPassword</label>
-                                <input id="profile-confirm-password" type="password" class="form-control" autocomplete="new-password" @bind="confirmPassword" />
-                            </div>
-                            <button type="submit" class="btn-cta" disabled="@isChangingPassword">@ProfileRes.ChangePassword</button>
-                        </form>
-                    </ChildContent>
-                </FormCardSection>
-
-                <FormCardSection Title="@ProfileRes.YourData"
-                                 IsCollapsible="true"
-                                 InitiallyExpanded="false"
-                                 CssClass="card mb-3">
-                    <ChildContent>
-                        <p>@ProfileRes.DownloadMyDataDescription</p>
-                        <a class="btn btn-outline-primary" href="api/profile/export">@ProfileRes.DownloadMyData</a>
-                    </ChildContent>
-                </FormCardSection>
-
-                <DismissibleAlert Id="profile-message" Message="@message" AlertType="@messageType" OnDismiss="@(() => message = string.Empty)" />
-
                 @if (!_isImpersonating)
                 {
+                    <FormCardSection Title="@ProfileRes.ChangePassword"
+                                     IsCollapsible="true"
+                                     InitiallyExpanded="false"
+                                     CssClass="card mb-3">
+                        <ChildContent>
+                            <form @onsubmit="ChangePassword" @onsubmit:preventDefault="true">
+                                <div class="mb-3">
+                                    <label class="form-label" for="profile-current-password">@ProfileRes.LabelCurrentPassword</label>
+                                    <input id="profile-current-password" type="password" class="form-control" autocomplete="current-password" @bind="currentPassword" />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="profile-new-password">@ProfileRes.LabelNewPassword</label>
+                                    <input id="profile-new-password" type="password" class="form-control" autocomplete="new-password"
+                                           aria-describedby="profile-password-help" @bind="newPassword" />
+                                    <div class="form-text" id="profile-password-help">@GlobalRes.PasswordRulesHint</div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label" for="profile-confirm-password">@ProfileRes.LabelConfirmNewPassword</label>
+                                    <input id="profile-confirm-password" type="password" class="form-control" autocomplete="new-password" @bind="confirmPassword" />
+                                </div>
+                                @MessageFor(MessagePlace.Password)
+
+                                <button type="submit" class="btn-cta" disabled="@isChangingPassword">@ProfileRes.ChangePassword</button>
+                            </form>
+                        </ChildContent>
+                    </FormCardSection>
+
+                    <FormCardSection Title="@ProfileRes.YourData"
+                                     IsCollapsible="true"
+                                     InitiallyExpanded="false"
+                                     CssClass="card mb-3">
+                        <ChildContent>
+                            <p>@ProfileRes.DownloadMyDataDescription</p>
+                            <a class="btn-cta btn-cta--ghost" href="api/profile/export">@ProfileRes.DownloadMyData</a>
+                        </ChildContent>
+                    </FormCardSection>
+
                     <button type="button" class="btn-cta btn-cta--ghost profile-logout" @onclick="Logout">@ProfileRes.BtnLogout</button>
 
                     <FormCardSection Title="@ProfileRes.DangerZone"
@@ -193,22 +212,30 @@
                                      CssClass="card mb-3 mt-3">
                         <ChildContent>
                             <p>@ProfileRes.DeleteAccountDescription</p>
-                            @if (_deleteError is not null)
-                            {
-                                <div class="alert alert-danger">@_deleteError</div>
-                            }
-                            <button class="btn btn-danger" @onclick="RequestDeleteAccount" disabled="@_isDeleting">@ProfileRes.DeleteAccount</button>
+                            <button type="button" class="btn btn-danger" @onclick="RequestDeleteAccount" disabled="@_isDeleting">@ProfileRes.DeleteAccount</button>
                         </ChildContent>
                     </FormCardSection>
 
                     <ConfirmModal IsVisible="_showDeleteConfirm"
                                   Title="@ProfileRes.DeleteAccountConfirmTitle"
-                                  Message="@ProfileRes.DeleteAccountConfirmBody"
                                   ConfirmLabel="@ProfileRes.DeleteAccount"
                                   CancelLabel="@GlobalRes.Cancel"
                                   IsBusy="_isDeleting"
                                   OnConfirm="DeleteAccount"
-                                  OnCancel="CloseDeleteDialog" />
+                                  OnCancel="CloseDeleteDialog">
+                        <BodyContent>
+                            <p>@ProfileRes.DeleteAccountConfirmBody</p>
+                            <form @onsubmit="DeleteAccount" @onsubmit:preventDefault="true">
+                                <label class="form-label" for="profile-delete-password">@ProfileRes.LabelCurrentPassword</label>
+                                <input id="profile-delete-password" type="password" class="form-control" autocomplete="current-password"
+                                       aria-describedby="@(_deleteError is null ? null : "profile-delete-error")" @bind="deletePassword" />
+                            </form>
+                            @if (_deleteError is not null)
+                            {
+                                <div id="profile-delete-error" class="alert alert-danger mt-3" role="alert">@_deleteError</div>
+                            }
+                        </BodyContent>
+                    </ConfirmModal>
                 }
             }
         </Authorized>
@@ -217,4 +244,15 @@
         </NotAuthorized>
     </AuthorizeView>
 </div>
+
+@code {
+    // The page message, drawn beside the form it is about.
+    private RenderFragment MessageFor(MessagePlace place) =>
+        @<text>
+            @if (_messagePlace == place)
+            {
+                <DismissibleAlert Id="profile-message" Message="@message" AlertType="@messageType" OnDismiss="@(() => message = string.Empty)" />
+            }
+        </text>;
+}
 

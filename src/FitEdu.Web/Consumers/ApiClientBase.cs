@@ -173,6 +173,14 @@ public abstract class ApiClientBase
     protected Task<ApiActionResult> DeleteResultAsync(string url, CancellationToken ct = default) =>
         SendForResultAsync(c => Http.DeleteAsync(url, c), ct);
 
+    /// <summary>DELETEs with a JSON body and reports the outcome with the API's refusal reason (see <see cref="ApiActionResult"/>).</summary>
+    protected Task<ApiActionResult> DeleteJsonResultAsync<TBody>(string url, TBody body, CancellationToken ct = default) =>
+        SendForResultAsync(async c =>
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, url) { Content = JsonContent.Create(body) };
+            return await Http.SendAsync(request, c);
+        }, ct);
+
     /// <summary>POSTs a JSON body and reports the outcome with the refusal reason and the saved item (see <see cref="ApiSaveResult{T}"/>).</summary>
     protected Task<ApiSaveResult<TResult>> PostJsonSavedAsync<TBody, TResult>(string url, TBody body, CancellationToken ct = default)
         where TResult : class =>

@@ -432,4 +432,13 @@
   <data name="VideoUrlMustBeHttp" xml:space="preserve">
     <value>The video link must start with http:// or https://.</value>
   </data>
+  <data name="CurrentPasswordIncorrect" xml:space="preserve">
+    <value>Your current password isn't right.</value>
+  </data>
+  <data name="MemberMinimumAge" xml:space="preserve">
+    <value>Members need to be at least 15. Please check the date of birth.</value>
+  </data>
+  <data name="NotWhileImpersonating" xml:space="preserve">
+    <value>You can't do this while logged in as another user.</value>
+  </data>
 </root>

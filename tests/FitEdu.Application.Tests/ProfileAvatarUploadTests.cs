@@ -30,7 +30,7 @@ public class ProfileAvatarUploadTests
         var fileStorage = Substitute.For<IFileStorage>();
         fileStorage.SaveFileAsync(Arg.Any<Stream>(), Arg.Any<string>(), "avatars", Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns("avatars/0123456789abcdef0123456789abcdef.png");
-        var service = new ProfileService(userManager, fileStorage, db, NullLogger<ProfileService>.Instance, TimeProvider.System);
+        var service = new ProfileService(userManager, fileStorage, db, Substitute.For<ILiveConnectionCloser>(), NullLogger<ProfileService>.Instance, TimeProvider.System);
 
         var result = await service.UploadAvatarAsync(UserId, new MemoryStream([1, 2, 3]), "image/png");
 
@@ -58,7 +58,7 @@ public class ProfileAvatarUploadTests
         var storage = Substitute.For<IFileStorage>();
         storage.SaveFileAsync(Arg.Any<Stream>(), Arg.Any<string>(), "avatars", Arg.Any<long?>(), Arg.Any<CancellationToken>())
             .Returns(NewPath);
-        var service = new ProfileService(users, storage, db, NullLogger<ProfileService>.Instance, TimeProvider.System);
+        var service = new ProfileService(users, storage, db, Substitute.For<ILiveConnectionCloser>(), NullLogger<ProfileService>.Instance, TimeProvider.System);
         return new Arranged(service, storage, users, user, db);
     }
 

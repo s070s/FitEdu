@@ -217,12 +217,12 @@ The tables below are a quick static reference; **Swagger UI is the authoritative
 | Method | Route | Description | Auth |
 |--------|-------|-------------|------|
 | `GET` | `api/profile` | Get current user's profile | Yes |
-| `PUT` | `api/profile` | Update profile | Yes |
-| `DELETE` | `api/profile` | Delete own account (GDPR erasure); returns `204 No Content` | Yes |
-| `GET` | `api/profile/export` | Download own data (GDPR access/portability) | Yes |
+| `PUT` | `api/profile` | Update profile; a new date of birth must meet the sign-up age (15), a null one keeps the stored date | Yes |
+| `DELETE` | `api/profile` | Delete own account (GDPR erasure); the body carries `currentPassword`; returns `204 No Content`, `400` for a wrong password, `403` while an admin is logged in as the member | Yes |
+| `GET` | `api/profile/export` | Download own data (GDPR access/portability); `403` while an admin is logged in as the member | Yes |
 | `POST` | `api/profile/avatar` | Upload avatar | Yes |
 | `GET` | `api/profile/avatar` | Get avatar | Yes |
-| `POST` | `api/profile/change-password` | Change password | Yes |
+| `POST` | `api/profile/change-password` | Change password; ends every session of the member (the page signs in again by itself); `403` while an admin is logged in as the member | Yes |
 | `GET` | `api/profile/training-stats` | Home dashboard stats: workouts completed, minutes trained, daily streak (days of the members' time zone, `Site:TimeZone`), the programme to continue, goal and level | Yes |
 
 ### Courses — `api/courses`
@@ -805,7 +805,7 @@ You can install or start Ollama **after** the app is already running — it keep
 | Account enumeration | Login (a disabled account, and on the sign-up site an unconfirmed one, is only reported after the right password; an unknown or unconfirmed account costs a password hash too, and the API answers an unconfirmed account like a wrong password; a wrong password on an unconfirmed account counts toward the lockout like on a confirmed one), forgot-password, resend-confirmation and reset-password return generic messages (an email that is unconfirmed, confirmed or unknown gets the same one), and `POST api/auth/register` maps a taken email to a generic error. The sign-up page deliberately tells the visitor an email is already registered (owner decision: its UX), an accepted Low. A locked account answers "account locked", so repeated wrong guesses show that it exists, as with any Identity lockout (accepted) |
 | Logs | Auth logs carry user ids and Identity error codes, never email addresses |
 | Sensitive data at rest | Special-category assessment answers (`AnswersJson`/`SummaryJson`) encrypted at rest via ASP.NET Core Data Protection (transparent EF value converter); the Data Protection key ring is persisted to the database and encrypted with the configured certificate (`DataProtection:CertificatePath`/`CertificateThumbprint`; keys made before it was set keep their old protection, and the current one keeps protecting new data until Data Protection replaces it, about 2 days before its 90-day lifetime ends); without one it is DPAPI-protected on Windows and unencrypted on Linux, with a startup warning outside Development |
-| GDPR posture | Bilingual Privacy Policy (`/privacy`) and Terms (`/terms`) linked from the registration consent and the landing footer; registration requires explicit consent with captured timestamp; self-service account erasure and "download my data" export from the Profile page (the export includes the stored preferred language, which the Privacy Policy lists among the account data); expired refresh tokens purged on a background sweep; billing records kept five full years after their financial year, detached from a deleted account and then purged on a background sweep (see [Billing records and data retention](#billing-records-and-data-retention)) |
+| GDPR posture | Bilingual Privacy Policy (`/privacy`) and Terms (`/terms`) linked from the registration consent and the landing footer; registration requires explicit consent with captured timestamp; self-service account erasure and "download my data" export from the Profile page (the export covers the profile and photo, programmes, completed lessons, assessments, reviews, live classes, certificates, subscriptions, billing, calls, notifications and own chat messages, with titles in the member's language; erasure asks for the current password; neither works while an admin is logged in as the member); expired refresh tokens purged on a background sweep; billing records kept five full years after their financial year, detached from a deleted account and then purged on a background sweep (see [Billing records and data retention](#billing-records-and-data-retention)) |
 
 ---
 

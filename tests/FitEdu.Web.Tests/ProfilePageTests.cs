@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
@@ -12,6 +14,7 @@ using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
 using FitEdu.Domain.Identity;
 using FitEdu.Shared.Resources;
+using FitEdu.Shared.Resources.Messages;
 using FitEdu.TestSupport;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Extensions;
@@ -25,7 +28,7 @@ namespace FitEdu.Web.Tests;
 
 /// <summary>
 /// bUnit tests for the profile page: the identity header, the three stat tiles (each hidden on its
-/// own when its call fails) and the goal select that is saved with the training level.
+/// own when its call fails), the saved fields, the password change and the account deletion.
 /// </summary>
 public class ProfilePageTests : BunitContext
 {
@@ -33,8 +36,8 @@ public class ProfilePageTests : BunitContext
     private readonly CultureScope _cultureScope = new();
 
     private readonly IProfileConsumer _profileConsumer = Substitute.For<IProfileConsumer>();
-    private readonly ICourseConsumer _courseConsumer = Substitute.For<ICourseConsumer>();
     private readonly ICertificateConsumer _certificateConsumer = Substitute.For<ICertificateConsumer>();
+    private readonly IAuthService _authService = Substitute.For<IAuthService>();
     private readonly IAssessmentConsumer _assessmentConsumer = Substitute.For<IAssessmentConsumer>();
 
     private static readonly ProfileDto AliceProfile = new(
@@ -44,26 +47,42 @@ public class ProfilePageTests : BunitContext
     {
         CultureInfo.CurrentUICulture = new CultureInfo("en");
         Services.AddSingleton(_profileConsumer);
-        Services.AddSingleton(_courseConsumer);
         Services.AddSingleton(_certificateConsumer);
         Services.AddSingleton(_assessmentConsumer);
-        Services.AddSingleton(Substitute.For<IAuthService>());
+        Services.AddSingleton(_authService);
         Services.AddSingleton(new AvatarChangedNotifier());
         Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         AddAuthorization().SetAuthorized("alice@fitedu.local");
 
         _profileConsumer.GetProfileAsync().Returns(AliceProfile);
-        _courseConsumer.GetCoursesAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string?>(),
-            Arg.Any<FitnessGoal?>(), Arg.Any<CourseLevel?>(), Arg.Any<string?>()).Returns(new PagedResult<CourseListItemDto>(
-            [Course(isEnrolled: true), Course(isEnrolled: true), Course(isEnrolled: false)], 3, 1, 100));
+        _profileConsumer.GetTrainingStatsAsync().Returns(new TrainingStatsDto(0, 0, 0, null, null, null, JoinedCourses: 2));
         _certificateConsumer.GetMyCertificatesAsync(Arg.Any<string>()).Returns(
             [new CertificateDto(Guid.NewGuid(), Guid.NewGuid(), "Alice Johnson", "Strength Foundations", DateTime.UtcNow, "Active")]);
         _assessmentConsumer.GetMySubmissionsAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(
             new PagedResult<AssessmentSubmissionDto>([], 4, 1, 1));
     }
 
-    private static CourseListItemDto Course(bool isEnrolled) =>
-        new(Guid.NewGuid(), "Course", null, isEnrolled, TotalLessons: 6);
+    private static ApiSaveResult<ProfileDto> Saved(ProfileDto profile) => new(ApiActionResult.Success, profile);
+
+    private IRenderedComponent<Profile> RenderLoaded()
+    {
+        // The delete dialog traps the focus through JS, which these tests do not run.
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var page = Render<Profile>();
+        page.WaitForAssertion(() => page.Find("#profile-goal"));
+        return page;
+    }
+
+    private static void ClickButton(IRenderedComponent<Profile> page, string text) =>
+        page.FindAll("button").First(button => button.TextContent.Contains(text)).Click();
+
+    private static void SubmitPasswords(IRenderedComponent<Profile> page, string newPassword)
+    {
+        page.Find("#profile-current-password").Change("OldPassword1!");
+        page.Find("#profile-new-password").Change(newPassword);
+        page.Find("#profile-confirm-password").Change(newPassword);
+        page.Find("#profile-confirm-password").Closest("form")!.Submit();
+    }
 
     [Fact]
     public void Loaded_RendersTheIdentityHeader()
@@ -254,7 +273,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SaveProfile_SendsTheChosenGoalAndLevel()
     {
-        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(AliceProfile);
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(Saved(AliceProfile));
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-goal"));
 
@@ -269,7 +288,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SaveProfile_NotChosenGoalSendsNull()
     {
-        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(AliceProfile);
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(Saved(AliceProfile));
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-goal"));
 
@@ -295,7 +314,7 @@ public class ProfilePageTests : BunitContext
     public void SaveProfile_NewLanguage_SavesItAndSwitchesTheSiteToIt()
     {
         _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>())
-            .Returns(AliceProfile with { PreferredLanguage = UserLanguage.Greek });
+            .Returns(Saved(AliceProfile with { PreferredLanguage = UserLanguage.Greek }));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-language"));
@@ -311,7 +330,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SaveProfile_SameLanguage_StaysOnThePage()
     {
-        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(AliceProfile);
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(Saved(AliceProfile));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-language"));
@@ -330,7 +349,7 @@ public class ProfilePageTests : BunitContext
         // The site reads in Greek (cookie or Accept-Language) while the account still stores English.
         CultureInfo.CurrentUICulture = new CultureInfo("el-GR");
         _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>())
-            .Returns(AliceProfile with { DisplayName = "Ali" });
+            .Returns(Saved(AliceProfile with { DisplayName = "Ali" }));
         var navigation = Services.GetRequiredService<NavigationManager>();
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-language"));
@@ -346,7 +365,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SaveProfile_Success_ShowsASuccessMessage()
     {
-        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(AliceProfile);
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(Saved(AliceProfile));
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-goal"));
 
@@ -360,7 +379,7 @@ public class ProfilePageTests : BunitContext
     [Fact]
     public void SaveProfile_Failure_ShowsAnErrorMessage()
     {
-        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns((ProfileDto?)null);
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(new ApiSaveResult<ProfileDto>(ApiActionResult.Unreachable));
         var page = Render<Profile>();
         page.WaitForAssertion(() => page.Find("#profile-goal"));
 
@@ -373,15 +392,186 @@ public class ProfilePageTests : BunitContext
     }
 
     [Fact]
-    public void SaveProfile_Exception_ShowsTheErrorText()
+    public void SaveProfile_Exception_ShowsTheFixedMessageNotTheExceptionText()
     {
         _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).ThrowsAsync(new HttpRequestException("down"));
+        var page = RenderLoaded();
+
+        ClickButton(page, ProfileRes.BtnSaveProfile);
+
+        var alert = page.Find(".alert[role=alert]").TextContent;
+        alert.ShouldContain(ProfileRes.ErrorUpdatingProfile);
+        alert.ShouldNotContain("down");
+    }
+
+    [Fact]
+    public void SaveProfile_RefusedByTheApi_ShowsTheReason()
+    {
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(new ApiSaveResult<ProfileDto>(
+            ApiActionResult.Refused(HttpStatusCode.BadRequest, ErrorMessagesRes.MemberMinimumAge)));
+        var page = RenderLoaded();
+
+        ClickButton(page, ProfileRes.BtnSaveProfile);
+
+        page.Find(".alert[role=alert]").TextContent.ShouldContain(ErrorMessagesRes.MemberMinimumAge);
+    }
+
+    [Fact]
+    public void SaveProfile_SendsTheCorrectedNamesAndBirthDate()
+    {
+        // P08-5: the names and the date of birth could only be read.
+        _profileConsumer.UpdateProfileAsync(Arg.Any<UpdateProfileRequest>()).Returns(Saved(AliceProfile));
+        var page = RenderLoaded();
+
+        page.Find("#profile-first-name").Change("Alicia");
+        page.Find("#profile-last-name").Change("Jones");
+        page.Find("#profile-date-of-birth").Change("1990-05-17");
+        ClickButton(page, ProfileRes.BtnSaveProfile);
+
+        _profileConsumer.Received(1).UpdateProfileAsync(Arg.Is<UpdateProfileRequest>(request =>
+            request.FirstName == "Alicia" && request.LastName == "Jones" && request.DateOfBirth == new DateOnly(1990, 5, 17)));
+    }
+
+    [Fact]
+    public void SaveProfile_BlankFirstName_IsRefusedWithoutACall()
+    {
+        var page = RenderLoaded();
+
+        page.Find("#profile-first-name").Change("  ");
+        ClickButton(page, ProfileRes.BtnSaveProfile);
+
+        page.Find(".alert[role=alert]").TextContent.ShouldContain(ErrorMessagesRes.Auth_FirstNameRequired);
+        _profileConsumer.DidNotReceiveWithAnyArgs().UpdateProfileAsync(default!);
+    }
+
+    [Fact]
+    public void ChangePassword_Success_SignsInAgainAndComesBackToTheProfile()
+    {
+        // P08-2: the change ends the session, so the page said "changed" and the next click signed the member out.
+        _profileConsumer.ChangePasswordAsync(Arg.Any<ChangePasswordRequest>()).Returns(ApiActionResult.Success);
+        _authService.LoginAsync(Arg.Is<LoginRequestDto>(login => login.Email == "alice@fitedu.local" && login.Password == "NewPassword1!"))
+            .Returns(new AuthResponseDto { Success = true, Token = "ticket-1" });
+        var page = RenderLoaded();
+
+        SubmitPasswords(page, "NewPassword1!");
+
+        var uri = Services.GetRequiredService<NavigationManager>().Uri;
+        uri.ShouldContain("/auth/complete?ticket=ticket-1");
+        uri.ShouldContain(Uri.EscapeDataString("/profile?passwordChanged=true"));
+    }
+
+    [Fact]
+    public void ChangePassword_SignInAgainRefused_GoesToTheLogInPage()
+    {
+        _profileConsumer.ChangePasswordAsync(Arg.Any<ChangePasswordRequest>()).Returns(ApiActionResult.Success);
+        _authService.LoginAsync(Arg.Any<LoginRequestDto>()).Returns(new AuthResponseDto { Success = false });
+        var page = RenderLoaded();
+
+        SubmitPasswords(page, "NewPassword1!");
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/login");
+    }
+
+    [Fact]
+    public void BackFromAPasswordChange_ShowsTheSuccessMessage()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/profile?passwordChanged=true");
+
+        var page = RenderLoaded();
+
+        page.WaitForAssertion(() => page.Find(".alert-success").TextContent.ShouldContain(ProfileRes.PasswordChangedSuccess));
+    }
+
+    [Fact]
+    public void ChangePassword_Refused_ShowsTheReasonInsideThePasswordForm()
+    {
+        _profileConsumer.ChangePasswordAsync(Arg.Any<ChangePasswordRequest>()).Returns(
+            ApiActionResult.Refused(HttpStatusCode.BadRequest, ErrorMessagesRes.IdentityPasswordTooCommon));
+        var page = RenderLoaded();
+
+        SubmitPasswords(page, "Password123");
+
+        var form = page.Find("#profile-confirm-password").Closest("form")!;
+        form.QuerySelector(".alert[role=alert]")!.TextContent.ShouldContain(ErrorMessagesRes.IdentityPasswordTooCommon);
+    }
+
+    [Fact]
+    public void ChangePassword_WeakPassword_NamesTheRuleWithoutACall()
+    {
+        var page = RenderLoaded();
+
+        SubmitPasswords(page, "short");
+
+        page.Find(".alert[role=alert]").TextContent.ShouldContain(ErrorMessagesRes.Auth_PasswordComplexity);
+        _profileConsumer.DidNotReceiveWithAnyArgs().ChangePasswordAsync(default!);
+    }
+
+    private static void ConfirmDelete(IRenderedComponent<Profile> page, string password)
+    {
+        ClickButton(page, ProfileRes.DeleteAccount);
+        page.Find("#profile-delete-password").Change(password);
+        page.Find(".modal-footer .btn-danger").Click();
+    }
+
+    [Fact]
+    public void DeleteAccount_WithoutThePassword_IsRefusedWithoutACall()
+    {
+        var page = RenderLoaded();
+
+        ConfirmDelete(page, string.Empty);
+
+        page.Find("#profile-delete-error").TextContent.ShouldBe(ProfileRes.DeleteAccountPasswordRequired);
+        _profileConsumer.DidNotReceiveWithAnyArgs().DeleteAccountAsync(default!);
+    }
+
+    [Fact]
+    public void DeleteAccount_WrongPassword_KeepsTheDialogOpenWithTheReason()
+    {
+        _profileConsumer.DeleteAccountAsync(Arg.Any<DeleteAccountRequest>()).Returns(
+            ApiActionResult.Refused(HttpStatusCode.BadRequest, ErrorMessagesRes.CurrentPasswordIncorrect));
+        var page = RenderLoaded();
+
+        ConfirmDelete(page, "Wrong1!");
+
+        page.Find("[role=dialog] #profile-delete-error").TextContent.ShouldBe(ErrorMessagesRes.CurrentPasswordIncorrect);
+        _authService.DidNotReceive().LogoutAsync();
+    }
+
+    [Fact]
+    public void DeleteAccount_Success_SendsThePasswordAndLogsOut()
+    {
+        _profileConsumer.DeleteAccountAsync(Arg.Is<DeleteAccountRequest>(request => request.CurrentPassword == "OldPassword1!"))
+            .Returns(ApiActionResult.Success);
+        _authService.LogoutAsync().Returns("/auth/signout");
+        var page = RenderLoaded();
+
+        ConfirmDelete(page, "OldPassword1!");
+
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/auth/signout");
+    }
+
+    [Fact]
+    public void Impersonating_HidesPasswordDataAndDelete()
+    {
+        AddAuthorization().SetAuthorized("alice@fitedu.local").SetClaims(new Claim(UserClaimsBuilder.ImpersonatedByClaim, "admin-1"));
+
+        var page = RenderLoaded();
+
+        page.FindAll("#profile-current-password").ShouldBeEmpty();
+        page.FindAll("a[href='api/profile/export']").ShouldBeEmpty();
+        page.Markup.ShouldNotContain(ProfileRes.DeleteAccountDescription);
+    }
+
+    [Fact]
+    public void LoadFailure_IsAnnouncedAndTryAgainLoadsTheStatsToo()
+    {
+        _profileConsumer.GetProfileAsync().Returns((ProfileDto?)null, AliceProfile);
         var page = Render<Profile>();
-        page.WaitForAssertion(() => page.Find("#profile-goal"));
+        page.WaitForAssertion(() => page.Find("[role=alert]").TextContent.ShouldBe(ProfileRes.FailedToLoadProfile));
 
-        page.FindAll("button").First(button => button.TextContent.Contains(ProfileRes.BtnSaveProfile)).Click();
+        ClickButton(page, GlobalRes.TryAgain);
 
-        page.Find(".alert[role=alert]").TextContent.ShouldContain("Error: down");
+        page.WaitForAssertion(() => page.FindAll(".profile-stats .stat-tile").Count.ShouldBe(3));
     }
 
     protected override void Dispose(bool disposing)

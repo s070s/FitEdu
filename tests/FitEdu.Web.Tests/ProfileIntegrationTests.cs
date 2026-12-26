@@ -1,12 +1,17 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
 using FitEdu.Domain.Identity;
 using FitEdu.Infrastructure.Data;
+using FitEdu.Shared.Resources.Messages;
 using Shouldly;
 using Xunit;
 
@@ -189,7 +194,7 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
     {
         var client = _factory.CreateClient();
 
-        (await client.DeleteAsync("/api/profile")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await DeleteAccountAsync(client, CustomWebAppFactory.TestPassword)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -200,7 +205,7 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
         // (covered by AdminUserServiceTests).
         var (client, _) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
 
-        var response = await client.DeleteAsync("/api/profile");
+        var response = await DeleteAccountAsync(client, CustomWebAppFactory.TestPassword);
 
         // API-8: DELETE returns 204, matching every other DELETE in the codebase.
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -212,9 +217,175 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
     {
         var client = await _factory.CreateAuthenticatedClientAsync("Admin");
 
-        var response = await client.DeleteAsync("/api/profile");
+        var response = await DeleteAccountAsync(client, CustomWebAppFactory.TestPassword);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private static Task<HttpResponseMessage> DeleteAccountAsync(HttpClient client, string password) =>
+        client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/profile")
+        {
+            Content = JsonContent.Create(new DeleteAccountRequest(password))
+        });
+
+    // The member's own client, with the token an admin gets for "log in as user".
+    private async Task<(HttpClient Client, string UserId)> CreateImpersonatingClientAsync()
+    {
+        var (_, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        using var scope = _factory.Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId);
+        var (token, _) = await scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateImpersonationTokenAsync(user!, "admin-1");
+        var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (client, userId);
+    }
+
+    private static UpdateProfileRequest WithBirthDate(DateOnly? dateOfBirth) =>
+        new("Birth", "Date", null, dateOfBirth, UserStatus.Beginner);
+
+    [Fact]
+    public async Task DeleteAccount_WrongPassword_Returns400AndKeepsTheAccount()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+
+        var response = await DeleteAccountAsync(client, "Wrong-Pass-1!");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.ShouldBe(ErrorMessagesRes.CurrentPasswordIncorrect);
+        (await client.GetAsync("/api/profile")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ImpersonatingAdmin_CannotExportChangeThePasswordOrDelete()
+    {
+        // P08-7: an admin logged in as a member could download everything, take the account over or erase it.
+        var (client, _) = await CreateImpersonatingClientAsync();
+
+        var export = await client.GetAsync("/api/profile/export");
+        var change = await client.PostAsJsonAsync("/api/profile/change-password",
+            new ChangePasswordRequest(CustomWebAppFactory.TestPassword, "New-Pass-1!"));
+        var delete = await DeleteAccountAsync(client, CustomWebAppFactory.TestPassword);
+
+        export.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        change.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        delete.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await client.GetAsync("/api/profile")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ChangePassword_Success_EndsTheSessionAndRevokesTheRefreshTokens()
+    {
+        var (client, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        await _factory.SeedAsync(async db =>
+        {
+            db.RefreshTokens.Add(new RefreshToken { UserId = userId, TokenHash = Guid.NewGuid().ToString("N"), ExpiresAt = DateTimeOffset.UtcNow.AddDays(7) });
+            await db.SaveChangesAsync();
+        });
+
+        var response = await client.PostAsJsonAsync("/api/profile/change-password",
+            new ChangePasswordRequest(CustomWebAppFactory.TestPassword, "New-Pass-1!"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.GetAsync("/api/profile")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        await _factory.SeedAsync(async db =>
+            (await db.RefreshTokens.SingleAsync(t => t.UserId == userId)).RevokedAt.ShouldNotBeNull());
+    }
+
+    [Fact]
+    public async Task ChangePassword_WrongCurrentPassword_SaysSo()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+
+        var response = await client.PostAsJsonAsync("/api/profile/change-password", new ChangePasswordRequest("Wrong-Pass-1!", "New-Pass-1!"));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.ShouldBe(ErrorMessagesRes.CurrentPasswordIncorrect);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_BirthDateUnderTheMinimumAgeOrInTheFuture_Returns400()
+    {
+        // P08-6: sign-up refuses these ages, but the profile stored any date.
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var tooYoung = await client.PutAsJsonAsync("/api/profile", WithBirthDate(today.AddYears(-14)));
+        var inTheFuture = await client.PutAsJsonAsync("/api/profile", WithBirthDate(today.AddYears(1)));
+
+        tooYoung.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await tooYoung.Content.ReadFromJsonAsync<ProblemDetails>())!.Detail.ShouldBe(ErrorMessagesRes.MemberMinimumAge);
+        inTheFuture.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_SavesABirthDateAndANullDateKeepsIt()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+        var birthDate = new DateOnly(1990, 5, 17);
+
+        var saved = await (await client.PutAsJsonAsync("/api/profile", WithBirthDate(birthDate))).Content.ReadFromJsonAsync<ProfileDto>();
+        var keptByNull = await (await client.PutAsJsonAsync("/api/profile", WithBirthDate(null))).Content.ReadFromJsonAsync<ProfileDto>();
+
+        saved!.DateOfBirth.ShouldBe(birthDate);
+        keptByNull!.DateOfBirth.ShouldBe(birthDate);
+    }
+
+    [Fact]
+    public async Task UpdateProfile_UnknownStatusValue_Returns400()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+
+        var response = await client.PutAsJsonAsync("/api/profile", new UpdateProfileRequest("Bad", "Status", null, null, (UserStatus)42));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task ExportMyData_CarriesTrainingReviewsClassesPlansCallsAndNotificationsInTheMembersLanguage()
+    {
+        // P08-3: these sections were missing and every title was English.
+        var (client, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
+        await _factory.SeedAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.Id == userId);
+            user.PreferredLanguage = UserLanguage.Greek;
+            user.LastSeenAt = new DateTime(2026, 11, 1, 9, 0, 0, DateTimeKind.Utc);
+            var course = new Course { Id = Guid.NewGuid(), TitleEn = "Strength", TitleEl = "Δύναμη", IsPublished = true };
+            var lesson = new Lesson { Id = Guid.NewGuid(), TitleEn = "Workout A", TitleEl = "Προπόνηση Α", SortOrder = 1 };
+            var module = new Module { Id = Guid.NewGuid(), TitleEn = "Week 1", SortOrder = 1, CourseId = course.Id };
+            module.Lessons.Add(lesson);
+            course.Modules.Add(module);
+            db.Courses.Add(course);
+            db.Enrollments.Add(new Enrollment { UserId = userId, CourseId = course.Id });
+            db.LessonCompletions.Add(new LessonCompletion { UserId = userId, LessonId = lesson.Id });
+            db.CourseReviews.Add(new CourseReview { UserId = userId, CourseId = course.Id, Rating = 5, Body = "Great plan" });
+            var liveClass = new ScheduledSession { HostUserId = "coach-1", TitleEn = "Mobility", TitleEl = "Κινητικότητα", StartsAtUtc = DateTimeOffset.UtcNow };
+            db.ScheduledSessions.Add(liveClass);
+            db.SessionRegistrations.Add(new SessionRegistration { SessionId = liveClass.Id, UserId = userId });
+            var plan = new SubscriptionPlan { Id = Guid.NewGuid(), Name = "Plus", Tier = SubscriptionTier.Plus, Price = 10m, IsActive = true };
+            db.SubscriptionPlans.Add(plan);
+            db.UserSubscriptions.Add(new UserSubscription { Id = Guid.NewGuid(), UserId = userId, SubscriptionPlanId = plan.Id });
+            var call = new CallSession { InitiatorId = userId };
+            db.CallSessions.Add(call);
+            db.CallParticipants.AddRange(
+                new CallParticipant { CallSessionId = call.Id, UserId = userId },
+                new CallParticipant { CallSessionId = call.Id, UserId = "someone-else" });
+            db.Notifications.Add(new Notification { UserId = userId, TitleKey = "Any", LinkUrl = "/courses" });
+            await db.SaveChangesAsync();
+        });
+
+        var export = (await client.GetFromJsonAsync<MyDataExportDto>("/api/profile/export"))!;
+
+        export.Profile.LastSeenAt.ShouldNotBeNull();
+        export.Enrollments.Single().CourseTitle.ShouldBe("Δύναμη");
+        export.LessonCompletions.Single().LessonTitle.ShouldBe("Προπόνηση Α");
+        export.Reviews.Single().CourseTitle.ShouldBe("Δύναμη");
+        export.Reviews.Single().Body.ShouldBe("Great plan");
+        export.LiveClasses.Single().Title.ShouldBe("Κινητικότητα");
+        export.Subscriptions.ShouldContain(s => s.PlanName == "Plus");
+        export.Calls.Single().StartedByMe.ShouldBeTrue();
+        export.Notifications.Single().LinkUrl.ShouldBe("/courses");
+        export.ProfilePhoto.ShouldBeNull();
     }
 
     [Fact]

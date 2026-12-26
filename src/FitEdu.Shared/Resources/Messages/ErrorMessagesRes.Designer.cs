@@ -1004,5 +1004,32 @@ namespace FitEdu.Shared.Resources.Messages {
                 return ResourceManager.GetString("VideoUrlMustBeHttp", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your current password isn't right..
+        /// </summary>
+        public static string CurrentPasswordIncorrect {
+            get {
+                return ResourceManager.GetString("CurrentPasswordIncorrect", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Members need to be at least 15. Please check the date of birth..
+        /// </summary>
+        public static string MemberMinimumAge {
+            get {
+                return ResourceManager.GetString("MemberMinimumAge", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You can't do this while logged in as another user..
+        /// </summary>
+        public static string NotWhileImpersonating {
+            get {
+                return ResourceManager.GetString("NotWhileImpersonating", resourceCulture);
+            }
+        }
     }
 }

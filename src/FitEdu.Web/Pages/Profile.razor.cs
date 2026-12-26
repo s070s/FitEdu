@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using System.Globalization;
+using System.Net;
+using System.Text.RegularExpressions;
 using FitEdu.Application.Common;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Extensions;
@@ -14,6 +16,7 @@ using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
 using FitEdu.Domain.Identity;
 using FitEdu.Shared.Resources;
+using FitEdu.Shared.Resources.Messages;
 
 namespace FitEdu.Web.Pages;
 
@@ -24,13 +27,27 @@ public partial class Profile
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private AvatarChangedNotifier AvatarNotifier { get; set; } = default!;
-    [Inject] private ICourseConsumer CourseConsumer { get; set; } = default!;
     [Inject] private ICertificateConsumer CertificateConsumer { get; set; } = default!;
     [Inject] private IAssessmentConsumer AssessmentConsumer { get; set; } = default!;
     [Inject] private ILogger<Profile> Logger { get; set; } = default!;
 
+    /// <summary>Set by the address the page comes back to after a password change (see SignInAgainAsync).</summary>
+    [SupplyParameterFromQuery] public bool PasswordChanged { get; set; }
+
+    private const string LoginPath = "/login";
+    private const string PasswordChangedPath = "/profile?passwordChanged=true";
+
+    // The API's limit for the names and the display name (UpdateProfileRequest).
+    private const int MaxNameLength = 100;
+
+    // Where the page message is shown: beside the form it is about, so it is seen without scrolling.
+    private enum MessagePlace { Page, Details, Password }
+
     private ProfileDto? profile;
     private bool _isImpersonating;
+    private string firstName = string.Empty;
+    private string lastName = string.Empty;
+    private DateOnly? dateOfBirth;
     private string displayName = string.Empty;
     private UserStatus profileStatus;
     private FitnessGoal? profileGoal;
@@ -38,6 +55,7 @@ public partial class Profile
     private string currentPassword = string.Empty;
     private string newPassword = string.Empty;
     private string confirmPassword = string.Empty;
+    private string deletePassword = string.Empty;
     private bool isSaving;
     private bool isChangingPassword;
     // Bootstrap alert types for the page message: green for a saved change, red for a problem.
@@ -45,6 +63,7 @@ public partial class Profile
     private const string ErrorAlert = "danger";
     private string message = string.Empty;
     private string messageType = SuccessAlert;
+    private MessagePlace _messagePlace = MessagePlace.Page;
     private string? avatarDataUrl;
     private string? _loadError;
     private bool _uploadingAvatar;
@@ -56,19 +75,16 @@ public partial class Profile
     private string? _deleteError;
 
     // Stat tiles: null hides that tile (its call failed), so one broken endpoint never blanks the rest.
-    private int? _enrolledCourses;
+    private int? _joinedCourses;
     private int? _certificates;
     private int? _assessments;
-
-    // The catalogue call Home makes too; one page of this size covers every published course.
-    private const int CoursePageSize = 100;
 
     private static string CurrentLang => UserLanguage.FromCulture(CultureInfo.CurrentUICulture);
 
     /// <summary>Only a real training level earns a header chip; "Prefer not to say" would read oddly as a badge.</summary>
     private bool HasLevelChip => profile?.Status is UserStatus.Beginner or UserStatus.Intermediate or UserStatus.Advanced;
 
-    private bool HasAnyStat => _enrolledCourses is not null || _certificates is not null || _assessments is not null;
+    private bool HasAnyStat => _joinedCourses is not null || _certificates is not null || _assessments is not null;
 
     /// <summary>The display name when set, else the full name.</summary>
     private string HeroName
@@ -87,6 +103,13 @@ public partial class Profile
     {
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
         _isImpersonating = state.User.FindFirst(UserClaimsBuilder.ImpersonatedByClaim) is not null;
+        await LoadPageAsync();
+        if (PasswordChanged && profile is not null)
+            ShowSuccess(ProfileRes.PasswordChangedSuccess, MessagePlace.Page);
+    }
+
+    private async Task LoadPageAsync()
+    {
         await LoadProfileAsync();
         if (profile is not null)
             await LoadStatsAsync();
@@ -105,40 +128,49 @@ public partial class Profile
                 _loadError = ProfileRes.FailedToLoadProfile;
                 return;
             }
-            displayName = profile.DisplayName ?? string.Empty;
-            profileStatus = profile.Status;
-            profileGoal = profile.Goal;
-            preferredLanguage = profile.PreferredLanguage;
+            FillFields(profile);
             await LoadAvatarAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogActionFailed(Logger, ex, "LoadProfile");
             _loadError = ProfileRes.FailedToLoadProfile;
         }
     }
 
+    private void FillFields(ProfileDto source)
+    {
+        firstName = source.FirstName;
+        lastName = source.LastName;
+        dateOfBirth = source.DateOfBirth;
+        displayName = source.DisplayName ?? string.Empty;
+        profileStatus = source.Status;
+        profileGoal = source.Goal;
+        preferredLanguage = source.PreferredLanguage;
+    }
+
     private async Task LoadStatsAsync()
     {
-        var coursesTask = CountEnrolledCoursesAsync();
+        var coursesTask = CountJoinedCoursesAsync();
         var certificatesTask = CountCertificatesAsync();
         var assessmentsTask = CountAssessmentsAsync();
         await Task.WhenAll(coursesTask, certificatesTask, assessmentsTask);
 
-        _enrolledCourses = coursesTask.Result;
+        _joinedCourses = coursesTask.Result;
         _certificates = certificatesTask.Result;
         _assessments = assessmentsTask.Result;
     }
 
-    private async Task<int?> CountEnrolledCoursesAsync()
+    private async Task<int?> CountJoinedCoursesAsync()
     {
         try
         {
-            var courses = await CourseConsumer.GetCoursesAsync(page: 1, pageSize: CoursePageSize, lang: CurrentLang);
-            return courses?.Items.Count(course => course.IsEnrolled);
+            var stats = await ProfileConsumer.GetTrainingStatsAsync();
+            return stats?.JoinedCourses;
         }
         catch (Exception ex)
         {
-            LogStatFailed(Logger, ex, "EnrolledCourses");
+            LogStatFailed(Logger, ex, "JoinedCourses");
             return null;
         }
     }
@@ -174,6 +206,9 @@ public partial class Profile
     [LoggerMessage(Level = LogLevel.Warning, Message = "Profile could not load the {StatName} stat tile.")]
     private static partial void LogStatFailed(ILogger logger, Exception exception, string statName);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Profile page: {Action} failed.")]
+    private static partial void LogActionFailed(ILogger logger, Exception exception, string action);
+
     private async Task LoadAvatarAsync()
     {
         if (profile is null || string.IsNullOrEmpty(profile.AvatarPath))
@@ -189,8 +224,9 @@ public partial class Profile
                 ? $"data:{avatar.Value.ContentType};base64,{Convert.ToBase64String(avatar.Value.Data)}"
                 : null;
         }
-        catch
+        catch (Exception ex)
         {
+            LogActionFailed(Logger, ex, "LoadAvatar");
             avatarDataUrl = null;
         }
     }
@@ -227,7 +263,8 @@ public partial class Profile
             var success = await ProfileConsumer.UploadAvatarAsync(file);
             if (success)
             {
-                profile = await ProfileConsumer.GetProfileAsync();
+                // The photo is stored; a failed reload keeps the page as it is instead of emptying it.
+                profile = await ProfileConsumer.GetProfileAsync() ?? profile;
                 await LoadAvatarAsync();
                 AvatarNotifier.Notify();
                 ShowSuccess(ProfileRes.AvatarUploadedSuccess);
@@ -237,9 +274,10 @@ public partial class Profile
                 RejectAvatar(ProfileRes.ErrorUploadingAvatar);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // The exception text is English and can hold server paths, so the member sees the fixed message.
+            LogActionFailed(Logger, ex, "UploadAvatar");
             RejectAvatar(ProfileRes.ErrorUploadingAvatar);
         }
         finally
@@ -248,15 +286,17 @@ public partial class Profile
         }
     }
 
-    private void ShowSuccess(string text)
+    private void ShowSuccess(string text, MessagePlace place = MessagePlace.Details)
     {
+        _messagePlace = place;
         message = text;
         messageType = SuccessAlert;
         _avatarErrorShown = false;
     }
 
-    private void ShowError(string text)
+    private void ShowError(string text, MessagePlace place = MessagePlace.Details)
     {
+        _messagePlace = place;
         _avatarErrorShown = false;
         message = text;
         messageType = ErrorAlert;
@@ -275,40 +315,58 @@ public partial class Profile
         if (profile is null)
             return;
 
+        if (string.IsNullOrWhiteSpace(firstName))
+        {
+            ShowError(ErrorMessagesRes.Auth_FirstNameRequired);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(lastName))
+        {
+            ShowError(ErrorMessagesRes.Auth_LastNameRequired);
+            return;
+        }
+
+        // An emptied date would be kept by the API without a word, so say that it cannot be removed.
+        if (dateOfBirth is null && profile.DateOfBirth is not null)
+        {
+            ShowError(ErrorMessagesRes.Auth_DateOfBirthRequired);
+            return;
+        }
+
         isSaving = true;
         message = string.Empty;
         try
         {
             var updateRequest = new UpdateProfileRequest(
-                profile.FirstName,
-                profile.LastName,
+                firstName,
+                lastName,
                 string.IsNullOrWhiteSpace(displayName) ? null : displayName,
-                profile.DateOfBirth,
+                dateOfBirth,
                 profileStatus,
                 profileGoal,
                 preferredLanguage
             );
 
-            var updated = await ProfileConsumer.UpdateProfileAsync(updateRequest);
+            var result = await ProfileConsumer.UpdateProfileAsync(updateRequest);
 
-            if (updated is not null)
+            if (result.Saved is { } updated)
             {
                 var languageBeforeSave = profile.PreferredLanguage;
                 profile = updated;
-                profileStatus = updated.Status;
-                profileGoal = updated.Goal;
-                preferredLanguage = updated.PreferredLanguage;
+                FillFields(updated);
                 ShowSuccess(ProfileRes.ProfileUpdatedSuccess);
                 SwitchSiteLanguageIfChanged(languageBeforeSave, updated.PreferredLanguage);
             }
             else
             {
-                ShowError(ProfileRes.ErrorUpdatingProfile);
+                ShowError(result.Outcome.Detail ?? ProfileRes.ErrorUpdatingProfile);
             }
         }
         catch (Exception ex)
         {
-            ShowError(ResourceFormat.Fill(ProfileRes.ErrorFormat, ex.Message));
+            LogActionFailed(Logger, ex, "UpdateProfile");
+            ShowError(ProfileRes.ErrorUpdatingProfile);
         }
         finally
         {
@@ -335,13 +393,19 @@ public partial class Profile
     {
         if (string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword))
         {
-            ShowError(ProfileRes.FillAllPasswordFields);
+            ShowError(ProfileRes.FillAllPasswordFields, MessagePlace.Password);
             return;
         }
 
         if (newPassword != confirmPassword)
         {
-            ShowError(ProfileRes.PasswordsDoNotMatch);
+            ShowError(ProfileRes.PasswordsDoNotMatch, MessagePlace.Password);
+            return;
+        }
+
+        if (!Regex.IsMatch(newPassword, PasswordRules.ComplexityPatternWithMaximum))
+        {
+            ShowError(ErrorMessagesRes.Auth_PasswordComplexity, MessagePlace.Password);
             return;
         }
 
@@ -349,29 +413,47 @@ public partial class Profile
         message = string.Empty;
         try
         {
-            var changeRequest = new ChangePasswordRequest(currentPassword, newPassword);
-
-            var success = await ProfileConsumer.ChangePasswordAsync(changeRequest);
-
-            if (success)
-            {
-                ShowSuccess(ProfileRes.PasswordChangedSuccess);
-                currentPassword = string.Empty;
-                newPassword = string.Empty;
-                confirmPassword = string.Empty;
-            }
+            var result = await ProfileConsumer.ChangePasswordAsync(new ChangePasswordRequest(currentPassword, newPassword));
+            if (result.Succeeded)
+                await SignInAgainAsync();
             else
-            {
-                ShowError(ProfileRes.ErrorChangingPassword);
-            }
+                ShowError(result.Detail ?? ProfileRes.ErrorChangingPassword, MessagePlace.Password);
         }
         catch (Exception ex)
         {
-            ShowError(ResourceFormat.Fill(ProfileRes.ErrorFormat, ex.Message));
+            LogActionFailed(Logger, ex, "ChangePassword");
+            ShowError(ProfileRes.ErrorChangingPassword, MessagePlace.Password);
         }
         finally
         {
             isChangingPassword = false;
+        }
+    }
+
+    /// <summary>
+    /// The password change ended every session, this one too. Signs in with the new password and comes back
+    /// here with the success message; when that is refused (too many attempts), the log-in page takes over.
+    /// </summary>
+    private async Task SignInAgainAsync()
+    {
+        var signIn = await TrySignInAsync(new LoginRequestDto { Email = profile!.Email, Password = newPassword });
+        var target = signIn?.Token is { } ticket && signIn.Success
+            ? $"/auth/complete?ticket={Uri.EscapeDataString(ticket)}&returnUrl={Uri.EscapeDataString(PasswordChangedPath)}"
+            : LoginPath;
+        Navigation.NavigateTo(target, forceLoad: true);
+    }
+
+    // The password is already changed here, so a failed sign-in must not be reported as a failed change.
+    private async Task<AuthResponseDto?> TrySignInAsync(LoginRequestDto request)
+    {
+        try
+        {
+            return await AuthService.LoginAsync(request);
+        }
+        catch (Exception ex)
+        {
+            LogActionFailed(Logger, ex, "SignInAfterPasswordChange");
+            return null;
         }
     }
 
@@ -381,18 +463,37 @@ public partial class Profile
         Navigation.NavigateTo(url, forceLoad: true);
     }
 
-    private void RequestDeleteAccount() => _showDeleteConfirm = true;
+    private void RequestDeleteAccount()
+    {
+        deletePassword = string.Empty;
+        _deleteError = null;
+        _showDeleteConfirm = true;
+    }
 
-    private void CloseDeleteDialog() => _showDeleteConfirm = false;
+    private void CloseDeleteDialog()
+    {
+        deletePassword = string.Empty;
+        _showDeleteConfirm = false;
+    }
 
+    // The dialog stays open on a refusal, so the member reads the reason beside the password field.
     private async Task DeleteAccount()
     {
+        if (_isDeleting)
+            return;
+
+        if (string.IsNullOrEmpty(deletePassword))
+        {
+            _deleteError = ProfileRes.DeleteAccountPasswordRequired;
+            return;
+        }
+
         _isDeleting = true;
         _deleteError = null;
         try
         {
-            var success = await ProfileConsumer.DeleteAccountAsync();
-            if (success)
+            var result = await ProfileConsumer.DeleteAccountAsync(new DeleteAccountRequest(deletePassword));
+            if (result.Succeeded)
             {
                 // The account (and its auth cookie's backing user) is gone — route through the
                 // normal logout flow so the client-side auth state and cookie are cleared too.
@@ -401,16 +502,19 @@ public partial class Profile
                 return;
             }
 
-            _deleteError = ProfileRes.ErrorDeletingAccount;
+            // Only a 400 carries a reason written for the member (a wrong password).
+            _deleteError = result.StatusCode == HttpStatusCode.BadRequest && result.Detail is { } reason
+                ? reason
+                : ProfileRes.ErrorDeletingAccount;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            LogActionFailed(Logger, ex, "DeleteAccount");
             _deleteError = ProfileRes.ErrorDeletingAccount;
         }
         finally
         {
             _isDeleting = false;
-            _showDeleteConfirm = false;
         }
     }
 }
