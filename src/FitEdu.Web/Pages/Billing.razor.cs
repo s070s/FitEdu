@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using FitEdu.Shared.Resources.Messages;
 using FitEdu.Web.Consumers;
 using FitEdu.Application.Common;
@@ -17,11 +18,13 @@ public partial class Billing
 
     [Inject] private ISubscriptionConsumer SubscriptionService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private ILogger<Billing> _logger { get; set; } = default!;
 
     private BillingOverviewDto? _overview;
     private bool _loading = true;
     private bool _cancelling;
+    private bool _isImpersonating;
     private bool _showCancelConfirm;
     private string? _error;
     private string? _cancelMessage;
@@ -34,6 +37,8 @@ public partial class Billing
 
     protected override async Task OnInitializedAsync()
     {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        _isImpersonating = state.User.HasClaim(claim => claim.Type == UserClaimsBuilder.ImpersonatedByClaim);
         await LoadBillingOverviewAsync();
     }
 
@@ -44,6 +49,8 @@ public partial class Billing
         try
         {
             _overview = await SubscriptionService.GetBillingOverviewAsync(_page, _pageSize, _sortBy, _sortDir);
+            if (_overview is null) // the client answers null when the API refused or could not be reached
+                _error = ErrorMessagesRes.FailedToLoadBilling;
         }
         catch (Exception ex)
         {
@@ -101,17 +108,11 @@ public partial class Billing
         try
         {
             var result = await SubscriptionService.CancelAsync();
-            if (result is not null)
-            {
-                _cancelSuccess = result.Success;
-                _cancelMessage = result.Message;
-
-                if (result.Success)
-                {
-                    _page = 1;
-                    await LoadBillingOverviewAsync();
-                }
-            }
+            _cancelSuccess = result.Outcome.Succeeded;
+            _cancelMessage = result.Saved?.Message ?? result.Outcome.Detail ?? ErrorMessagesRes.FailedToCancel;
+            if (_cancelSuccess)
+                _page = 1;
+            await LoadBillingOverviewAsync(); // after a refusal too: another window may have changed the plan
         }
         catch (Exception ex)
         {
@@ -135,6 +136,9 @@ public partial class Billing
     /// <summary>How many courses the current plan lets the member run at once.</summary>
     private static string CourseLimitLabel(int maxCourses) =>
         CourseLimitText.Describe(maxCourses, BillingRes.UnlimitedCourses, BillingRes.OneCourse, BillingRes.CoursesCountFormat);
+
+    /// <summary>The member cancelled; the plan runs on until its end.</summary>
+    private bool IsCancelled => _overview?.CurrentSubscription?.CancelledAt is not null;
 
     /// <summary>The current plan's name in the member's language; empty while nothing is loaded.</summary>
     private string CurrentPlanName =>

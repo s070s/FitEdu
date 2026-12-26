@@ -156,4 +156,13 @@
 	<data name="PlanActive" xml:space="preserve">
 		<value>Active</value>
 	</data>
+	<data name="CancelledAccessUntil" xml:space="preserve">
+		<value>Your {0} plan has been cancelled. You'll keep access until {1}.</value>
+	</data>
+	<data name="CancelledNowFree" xml:space="preserve">
+		<value>Your {0} plan has been cancelled. You're now on the Free plan.</value>
+	</data>
+	<data name="AccessUntil" xml:space="preserve">
+		<value>Access until:</value>
+	</data>
 </root>

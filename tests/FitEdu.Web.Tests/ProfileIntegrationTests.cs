@@ -229,17 +229,6 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
         });
 
     // The member's own client, with the token an admin gets for "log in as user".
-    private async Task<(HttpClient Client, string UserId)> CreateImpersonatingClientAsync()
-    {
-        var (_, userId) = await _factory.CreateAuthenticatedClientWithIdAsync("Student");
-        using var scope = _factory.Services.CreateScope();
-        var user = await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId);
-        var (token, _) = await scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateImpersonationTokenAsync(user!, "admin-1");
-        var client = _factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return (client, userId);
-    }
-
     private static UpdateProfileRequest WithBirthDate(DateOnly? dateOfBirth) =>
         new("Birth", "Date", null, dateOfBirth, UserStatus.Beginner);
 
@@ -275,7 +264,7 @@ public class ProfileIntegrationTests : IClassFixture<CustomWebAppFactory>
     public async Task ImpersonatingAdmin_CannotExportChangeThePasswordOrDelete()
     {
         // P08-7: an admin logged in as a member could download everything, take the account over or erase it.
-        var (client, _) = await CreateImpersonatingClientAsync();
+        var (client, _) = await _factory.CreateImpersonatingClientAsync();
 
         var export = await client.GetAsync("/api/profile/export");
         var change = await client.PostAsJsonAsync("/api/profile/change-password",

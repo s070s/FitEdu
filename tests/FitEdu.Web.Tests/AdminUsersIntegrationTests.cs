@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using FitEdu.Application.ApiInterfaces;
+using FitEdu.Application.ApiServices;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
@@ -38,7 +39,7 @@ public class AdminUsersIntegrationTests : IClassFixture<CustomWebAppFactory>
         {
             var subscriptions = scope.ServiceProvider.GetRequiredService<ISubscriptionService>();
             var plusPlan = (await subscriptions.GetPlansAsync()).First(plan => plan.Tier == SubscriptionTier.Plus);
-            await subscriptions.AssignPlanAsync(plusMemberId, plusPlan.Id);
+            await ((SubscriptionService)subscriptions).AssignPlanAsync(plusMemberId, plusPlan.Id);
             await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().SaveChangesAsync();
         }
         var admin = await _factory.CreateAuthenticatedClientAsync("Admin");

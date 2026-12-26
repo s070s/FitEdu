@@ -410,5 +410,32 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("PlanActive", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0} plan has been cancelled. You'll keep access until {1}..
+        /// </summary>
+        public static string CancelledAccessUntil {
+            get {
+                return ResourceManager.GetString("CancelledAccessUntil", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0} plan has been cancelled. You're now on the Free plan..
+        /// </summary>
+        public static string CancelledNowFree {
+            get {
+                return ResourceManager.GetString("CancelledNowFree", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Access until:.
+        /// </summary>
+        public static string AccessUntil {
+            get {
+                return ResourceManager.GetString("AccessUntil", resourceCulture);
+            }
+        }
     }
 }

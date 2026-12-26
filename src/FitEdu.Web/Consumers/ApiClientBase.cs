@@ -186,6 +186,11 @@ public abstract class ApiClientBase
         where TResult : class =>
         SendForSavedAsync<TResult>(c => Http.PostAsJsonAsync(url, body, c), ct);
 
+    /// <summary>POSTs without a body and reports the outcome with the refusal reason and the returned item (see <see cref="ApiSaveResult{T}"/>).</summary>
+    protected Task<ApiSaveResult<TResult>> PostSavedAsync<TResult>(string url, CancellationToken ct = default)
+        where TResult : class =>
+        SendForSavedAsync<TResult>(c => Http.PostAsync(url, null, c), ct);
+
     /// <summary>PUTs a JSON body and reports the outcome with the refusal reason and the saved item (see <see cref="ApiSaveResult{T}"/>).</summary>
     protected Task<ApiSaveResult<TResult>> PutJsonSavedAsync<TBody, TResult>(string url, TBody body, CancellationToken ct = default)
         where TResult : class =>

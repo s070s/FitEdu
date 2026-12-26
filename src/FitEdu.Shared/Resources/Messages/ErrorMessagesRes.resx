@@ -444,4 +444,19 @@
   <data name="AdminAccountsCannotBeDeleted" xml:space="preserve">
     <value>Admin accounts can't be deleted.</value>
   </data>
+  <data name="PlanNotAvailable" xml:space="preserve">
+    <value>This plan isn't available.</value>
+  </data>
+  <data name="FreePlanNeedsNoCheckout" xml:space="preserve">
+    <value>The Free plan can't be bought. To return to it, cancel your current plan.</value>
+  </data>
+  <data name="AlreadyOnFreePlan" xml:space="preserve">
+    <value>You're already on the Free plan.</value>
+  </data>
+  <data name="SubscriptionAlreadyCancelled" xml:space="preserve">
+    <value>Your {0} plan is already cancelled. You'll keep access until {1}.</value>
+  </data>
+  <data name="SubscriptionJustChanged" xml:space="preserve">
+    <value>Your subscription just changed. Reload the page and try again.</value>
+  </data>
 </root>

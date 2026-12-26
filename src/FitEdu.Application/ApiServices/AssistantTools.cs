@@ -4,6 +4,7 @@ using Microsoft.Extensions.AI;
 using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.Common;
 using FitEdu.Application.Data;
+using FitEdu.Application.Extensions;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
@@ -18,7 +19,7 @@ namespace FitEdu.Application.ApiServices;
 /// never raw records. The public per-tool methods exist so unit tests can call the data
 /// logic directly without invoking AIFunctions.
 /// </remarks>
-public class AssistantTools(IApplicationDbContext db, IExerciseService exerciseService) : IAssistantTools
+public class AssistantTools(IApplicationDbContext db, IExerciseService exerciseService, TimeProvider timeProvider) : IAssistantTools
 {
     private const int MaxListItems = 10;
     private const int MaxSearchResults = 5;
@@ -146,7 +147,8 @@ public class AssistantTools(IApplicationDbContext db, IExerciseService exerciseS
     {
         var active = await db.UserSubscriptions
             .AsNoTracking()
-            .Where(us => us.UserId == userId && us.IsActive)
+            .CurrentlyActive(timeProvider.GetUtcNow().UtcDateTime)
+            .Where(us => us.UserId == userId)
             .Select(us => new
             {
                 us.SubscriptionPlan.Name,

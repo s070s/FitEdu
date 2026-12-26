@@ -16,7 +16,7 @@
     }
     else if (_error is not null)
     {
-        <p class="text-danger">@_error</p>
+        <p class="text-danger" role="alert">@_error</p>
         <button class="btn btn-secondary" @onclick="LoadBillingOverviewAsync">@GlobalRes.TryAgain</button>
     }
     else if (_overview is not null)
@@ -41,7 +41,7 @@
                         @if (_overview.CurrentSubscription?.ExpiresAt is not null)
                         {
                             <div>
-                                <dt>@BillingRes.NextRenewal</dt>
+                                <dt>@(IsCancelled ? BillingRes.AccessUntil : BillingRes.NextRenewal)</dt>
                                 <dd>@SiteClock.ToSiteTime(_overview.CurrentSubscription.ExpiresAt.Value).ToString("d")</dd>
                             </div>
                         }
@@ -78,7 +78,7 @@
 
                 <div class="plan-actions">
                     <button class="btn-cta" @onclick="GoToPricing">@BillingRes.ChangePlan</button>
-                    @if (_overview.CurrentSubscription?.Tier > SubscriptionTier.Free)
+                    @if (_overview.CurrentSubscription?.Tier > SubscriptionTier.Free && !IsCancelled && !_isImpersonating)
                     {
                         <button class="btn-cta btn-cta--ghost btn-cancel-plan" @onclick="RequestCancel" disabled="@_cancelling">
                             @BillingRes.CancelSubscription
@@ -88,7 +88,7 @@
 
                 @if (_cancelMessage is not null)
                 {
-                    <div class="cancel-msg @(_cancelSuccess ? "msg-success" : "msg-error")">
+                    <div class="cancel-msg @(_cancelSuccess ? "msg-success" : "msg-error")" role="@(_cancelSuccess ? "status" : "alert")">
                         @_cancelMessage
                     </div>
                 }

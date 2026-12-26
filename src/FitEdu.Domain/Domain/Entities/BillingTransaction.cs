@@ -9,6 +9,9 @@ namespace FitEdu.Domain.Entities;
 /// </summary>
 public class BillingTransaction
 {
+    /// <summary>The currency every plan is priced in.</summary>
+    public const string DefaultCurrency = "EUR";
+
     public Guid Id { get; set; }
 
     /// <summary>

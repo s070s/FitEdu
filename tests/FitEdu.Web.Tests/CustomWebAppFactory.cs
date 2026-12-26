@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using FitEdu.Application.DTOs;
 using FitEdu.Application.ApiInterfaces;
+using FitEdu.Application.ApiServices;
 using FitEdu.Infrastructure.ApiServices;
 using FitEdu.Infrastructure.Data;
 using FitEdu.Infrastructure.Seeding;
@@ -196,7 +197,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
         var subService = scope.ServiceProvider.GetRequiredService<ISubscriptionService>();
         var plans = await subService.GetPlansAsync();
         var plan = plans.First(p => p.Tier == tier);
-        await subService.AssignPlanAsync(user.Id, plan.Id);
+        await ((SubscriptionService)subService).AssignPlanAsync(user.Id, plan.Id);
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         await db.SaveChangesAsync();
 
@@ -206,6 +207,18 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
+    }
+
+    /// <summary>A client whose session is an admin logged in as a new member.</summary>
+    public async Task<(HttpClient Client, string UserId)> CreateImpersonatingClientAsync()
+    {
+        var (_, userId) = await CreateAuthenticatedClientWithIdAsync("Student");
+        using var scope = Services.CreateScope();
+        var user = await scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId);
+        var (token, _) = await scope.ServiceProvider.GetRequiredService<ITokenService>().GenerateImpersonationTokenAsync(user!, "admin-1");
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return (client, userId);
     }
 
     /// <summary>Runs an arbitrary seeding action against the shared InMemory database.</summary>

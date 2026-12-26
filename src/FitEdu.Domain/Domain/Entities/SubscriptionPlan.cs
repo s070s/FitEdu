@@ -38,7 +38,7 @@ public class SubscriptionPlan
     }
 
     /// <summary>
-    /// Price in base currency units (e.g. EUR cents or smallest unit).
+    /// Price of one billing period in euros (9.99 is €9.99).
     /// Zero for free tier.
     /// </summary>
     public decimal Price

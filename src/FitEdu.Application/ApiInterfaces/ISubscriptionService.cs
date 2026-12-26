@@ -1,3 +1,4 @@
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
 
@@ -26,25 +27,22 @@ public interface ISubscriptionService
     Task<SubscriptionTier> GetUserTierAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Create a mock checkout session (test mode Stripe stub).
+    /// Buy a paid plan. No payment provider is connected: with the Development mock on, the plan is assigned at
+    /// once without a charge; otherwise the answer is 503. An unknown plan or the Free plan is refused with 400.
     /// </summary>
-    Task<CheckoutSessionDto> CreateCheckoutSessionAsync(string userId, Guid planId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<CheckoutSessionDto>> CreateCheckoutSessionAsync(string userId, Guid planId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Assign a plan to a user (used by mock checkout / webhook stub).
-    /// </summary>
-    Task AssignPlanAsync(string userId, Guid planId, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Ensure the Free plan exists and assign it to a new user.
-    /// Called during registration.
+    /// Assign the Free plan to a new user. Called during registration; when no Free plan is stored it only
+    /// logs a warning (a member without a subscription counts as Free).
     /// </summary>
     Task AssignFreePlanAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Cancel the current paid subscription and revert the user to the Free plan.
+    /// Cancel the current paid subscription. The plan runs on until the end of the paid period and then reverts
+    /// to Free; a lifetime plan has no end, so it reverts at once.
     /// </summary>
-    Task<CancelSubscriptionResultDto> CancelSubscriptionAsync(string userId, CancellationToken cancellationToken = default);
+    Task<ServiceResult<CancelSubscriptionResultDto>> CancelSubscriptionAsync(string userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Get the user's billing overview (current plan + paged transaction history).

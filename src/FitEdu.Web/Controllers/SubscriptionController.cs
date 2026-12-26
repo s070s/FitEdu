@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Application.ApiInterfaces;
-using FitEdu.Shared.Resources.Messages;
+using FitEdu.Web.Extensions;
 using FitEdu.Web.Startup;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -29,15 +29,23 @@ public partial class SubscriptionController : ControllerBase
     private readonly ISubscriptionService _subscriptionService;
     private readonly ILogger<SubscriptionController> _logger;
     private readonly PaymentOptions _paymentOptions;
+    private readonly TimeProvider _timeProvider;
+
+    // Far above a Stripe event for a subscription; the endpoint is open to anyone, so a body has to have a limit.
+    private const int MaxWebhookBytes = 256 * 1024;
+
+    private static readonly TimeSpan MaxWebhookAge = TimeSpan.FromMinutes(5);
 
     public SubscriptionController(
         ISubscriptionService subscriptionService,
         ILogger<SubscriptionController> logger,
-        IOptions<PaymentOptions> paymentOptions)
+        IOptions<PaymentOptions> paymentOptions,
+        TimeProvider timeProvider)
     {
         _subscriptionService = subscriptionService;
         _logger = logger;
         _paymentOptions = paymentOptions.Value;
+        _timeProvider = timeProvider;
     }
 
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)
@@ -68,32 +76,18 @@ public partial class SubscriptionController : ControllerBase
     }
 
     /// <summary>
-    /// Create a checkout session for a plan (test mode stub).
-    /// In production, this would redirect to Stripe Checkout.
+    /// Buy a plan. No payment provider is connected, so this answers 503; only the Development mock
+    /// (Payment:MockEnabled) assigns the plan, at once and without a charge.
     /// </summary>
     [HttpPost("checkout")]
     [EnableRateLimiting("sensitive")]
+    [NotWhileImpersonating]
     public async Task<ActionResult<CheckoutSessionDto>> CreateCheckout(
         [FromBody] CreateCheckoutRequest request,
         CancellationToken cancellationToken)
     {
-        var session = await _subscriptionService.CreateCheckoutSessionAsync(
-            UserId, request.PlanId, cancellationToken);
-
-        if (string.IsNullOrEmpty(session.SessionId))
-            return BadRequest(session);
-
-        // NOTE: when Payment:MockEnabled is off
-        // (the production default), no real payment provider is wired, so checkout cannot complete
-        // and returns 503. In Development MockEnabled=true assigns the plan instantly, no charge.
-        if (session.Status == "pending_payment")
-            return Problem(
-                detail: ErrorMessagesRes.PaymentNotAvailable,
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-
-        LogCheckoutSessionCreated(_logger, session.SessionId, UserId);
-
-        return Ok(session);
+        var result = await _subscriptionService.CreateCheckoutSessionAsync(UserId, request.PlanId, cancellationToken);
+        return result.ToActionResult(this);
     }
 
     /// <summary>
@@ -101,18 +95,14 @@ public partial class SubscriptionController : ControllerBase
     /// Verifies the HMAC-SHA256 signature from the Stripe-Signature header before processing.
     /// Fails closed (SEC-4) when Payment:WebhookSecret is not configured — this endpoint is
     /// [AllowAnonymous], so skipping verification would let anyone POST a "verified" 200 ack;
-    /// harmless today only because event dispatch below is not yet implemented.
+    /// harmless today only because event dispatch below is not yet implemented. The body is read last and only
+    /// up to a limit (413 beyond it).
     /// </summary>
     [HttpPost("webhook")]
     [AllowAnonymous]
     [Consumes("application/json")]
     public async Task<IActionResult> HandleWebhook(CancellationToken cancellationToken)
     {
-        Request.EnableBuffering();
-        using var reader = new StreamReader(Request.Body, Encoding.UTF8, leaveOpen: true);
-        var rawBody = await reader.ReadToEndAsync(cancellationToken);
-        Request.Body.Seek(0, SeekOrigin.Begin);
-
         var webhookSecret = _paymentOptions.WebhookSecret;
         if (string.IsNullOrWhiteSpace(webhookSecret))
         {
@@ -129,15 +119,22 @@ public partial class SubscriptionController : ControllerBase
             return Problem(detail: "Missing Stripe-Signature header.", statusCode: StatusCodes.Status400BadRequest);
         }
 
+        var rawBody = await ReadWebhookBodyAsync(cancellationToken);
+        if (rawBody is null)
+        {
+            LogWebhookTooLarge(_logger);
+            return Problem(detail: "Webhook body is too large.", statusCode: StatusCodes.Status413PayloadTooLarge);
+        }
+
         if (!VerifyStripeSignature(rawBody, signatureHeader, webhookSecret, out var timestamp))
         {
             LogWebhookSignatureInvalid(_logger);
             return Problem(detail: "Invalid webhook signature.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        // Reject replayed events older than 5 minutes
-        var eventAge = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeSeconds(timestamp);
-        if (eventAge.TotalMinutes > 5)
+        // Reject replayed events
+        var eventAge = _timeProvider.GetUtcNow() - DateTimeOffset.FromUnixTimeSeconds(timestamp);
+        if (eventAge > MaxWebhookAge)
         {
             LogWebhookEventTooOld(_logger, eventAge.TotalMinutes);
             return Problem(detail: "Webhook event timestamp is too old.", statusCode: StatusCodes.Status400BadRequest);
@@ -146,16 +143,28 @@ public partial class SubscriptionController : ControllerBase
         // NOTE: signature verification is implemented,
         // but event dispatch is not. Until it is, a real Stripe payment would be verified here and
         // then NOT activate any plan. Implement before going live:
-        //   checkout.session.completed        → AssignPlanAsync
+        //   checkout.session.completed        → SubscriptionService.AssignPlanAsync
         //   customer.subscription.updated     → update tier
         //   customer.subscription.deleted     → revert to Free
         LogWebhookVerified(_logger);
         return Ok(new StripeWebhookAckDto(true));
     }
 
+    // The whole body, or null when it is longer than the limit.
+    private async Task<byte[]?> ReadWebhookBodyAsync(CancellationToken cancellationToken)
+    {
+        if (Request.ContentLength > MaxWebhookBytes)
+            return null;
+
+        // One byte more than allowed, so a longer body of unknown length shows itself.
+        var buffer = new byte[(int)(Request.ContentLength ?? MaxWebhookBytes) + 1];
+        var length = await Request.Body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken);
+        return length > MaxWebhookBytes ? null : buffer[..length];
+    }
+
     // Implements Stripe's HMAC-SHA256 signature scheme:
     // https://stripe.com/docs/webhooks/signatures
-    private static bool VerifyStripeSignature(string rawBody, string signatureHeader, string secret, out long timestamp)
+    private static bool VerifyStripeSignature(byte[] rawBody, string signatureHeader, string secret, out long timestamp)
     {
         timestamp = 0;
 
@@ -177,7 +186,7 @@ public partial class SubscriptionController : ControllerBase
         if (timestampStr is null || !long.TryParse(timestampStr, out timestamp) || v1Signatures.Count == 0)
             return false;
 
-        var signedPayload = Encoding.UTF8.GetBytes($"{timestamp}.{rawBody}");
+        byte[] signedPayload = [.. Encoding.UTF8.GetBytes($"{timestampStr}."), .. rawBody];
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
         var computed = Convert.ToHexString(hmac.ComputeHash(signedPayload)).ToLowerInvariant();
 
@@ -188,20 +197,16 @@ public partial class SubscriptionController : ControllerBase
     }
 
     /// <summary>
-    /// Cancel the current paid subscription and revert to the Free plan.
+    /// Cancel the current paid subscription. It runs on until the end of the paid period, then reverts to Free;
+    /// a lifetime plan reverts at once.
     /// </summary>
     [HttpPost("cancel")]
+    [EnableRateLimiting("sensitive")]
+    [NotWhileImpersonating]
     public async Task<ActionResult<CancelSubscriptionResultDto>> CancelSubscription(CancellationToken cancellationToken)
     {
         var result = await _subscriptionService.CancelSubscriptionAsync(UserId, cancellationToken);
-
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        LogSubscriptionCancelled(_logger, UserId);
-        return Ok(result);
+        return result.ToActionResult(this);
     }
 
     /// <summary>
@@ -220,14 +225,14 @@ public partial class SubscriptionController : ControllerBase
     }
 
     // Source-generated log methods (LoggerMessage) avoid the CA1848/CA1873 analyzer warnings.
-    [LoggerMessage(Level = LogLevel.Information, Message = "Checkout session {SessionId} created for user {UserId}")]
-    private static partial void LogCheckoutSessionCreated(ILogger logger, string sessionId, string userId);
-
     [LoggerMessage(Level = LogLevel.Warning, Message = "Stripe webhook received but Payment:WebhookSecret is not configured — rejecting.")]
     private static partial void LogWebhookSecretMissing(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Stripe webhook received without Stripe-Signature header.")]
     private static partial void LogWebhookSignatureHeaderMissing(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Stripe webhook body is over the size limit — rejecting.")]
+    private static partial void LogWebhookTooLarge(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Stripe webhook signature verification failed.")]
     private static partial void LogWebhookSignatureInvalid(ILogger logger);
@@ -237,7 +242,4 @@ public partial class SubscriptionController : ControllerBase
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Stripe webhook verified. Event processing not yet implemented.")]
     private static partial void LogWebhookVerified(ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "User {UserId} cancelled their subscription.")]
-    private static partial void LogSubscriptionCancelled(ILogger logger, string userId);
 }

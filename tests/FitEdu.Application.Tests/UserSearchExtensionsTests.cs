@@ -17,6 +17,8 @@ namespace FitEdu.Application.Tests;
 /// </summary>
 public class UserSearchExtensionsTests
 {
+    private static readonly DateTime Now = new(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+
     private static ApplicationUser User(
         string email, string first, string last, DateTime created, bool enabled = true,
         bool confirmed = false, DateTime? lastSeen = null) =>
@@ -71,7 +73,7 @@ public class UserSearchExtensionsTests
             User("c@x.com", "Alice", "Adams", new DateTime(2021, 1, 1), lastSeen: new DateTime(2023, 6, 1)));
 
         var letters = await db.Users
-            .ApplySort(sortBy, sortDir)
+            .ApplySort(sortBy, sortDir, Now)
             .Select(u => u.Email!.Substring(0, 1))
             .ToListAsync();
 
@@ -95,11 +97,13 @@ public class UserSearchExtensionsTests
         c.UserSubscriptions.Add(new UserSubscription { Id = Guid.NewGuid(), UserId = c.Id, SubscriptionPlanId = plusPlan.Id, SubscriptionPlan = plusPlan, IsActive = true });
         // An inactive Pro subscription must not affect b's Free ranking.
         b.UserSubscriptions.Add(new UserSubscription { Id = Guid.NewGuid(), UserId = b.Id, SubscriptionPlanId = proPlan.Id, SubscriptionPlan = proPlan, IsActive = false });
+        // Nor may one that has ended but is still marked active.
+        b.UserSubscriptions.Add(new UserSubscription { Id = Guid.NewGuid(), UserId = b.Id, SubscriptionPlanId = proPlan.Id, SubscriptionPlan = proPlan, IsActive = true, ExpiresAt = Now });
 
         await using var db = await SeedAsync(a, b, c);
 
         var letters = await db.Users
-            .ApplySort(sortBy, sortDir)
+            .ApplySort(sortBy, sortDir, Now)
             .Select(u => u.Email!.Substring(0, 1))
             .ToListAsync();
 
@@ -114,7 +118,7 @@ public class UserSearchExtensionsTests
             User("x@x.com", "Sam", "Lee", new DateTime(2020, 1, 1)));
 
         var emails = await db.Users
-            .ApplySort("firstname", "asc")
+            .ApplySort("firstname", "asc", Now)
             .Select(u => u.Email!)
             .ToListAsync();
 
@@ -140,7 +144,7 @@ public class UserSearchExtensionsTests
             .Options;
         using var db = new ApplicationDbContext(options);
 
-        var sql = db.Users.ApplySort(sortBy, "desc").ToQueryString();
+        var sql = db.Users.ApplySort(sortBy, "desc", Now).ToQueryString();
 
         sql.ShouldContain("ORDER BY");
     }

@@ -444,4 +444,19 @@
   <data name="AdminAccountsCannotBeDeleted" xml:space="preserve">
     <value>Οι λογαριασμοί διαχειριστή δεν διαγράφονται.</value>
   </data>
+  <data name="PlanNotAvailable" xml:space="preserve">
+    <value>Αυτό το πλάνο δεν είναι διαθέσιμο.</value>
+  </data>
+  <data name="FreePlanNeedsNoCheckout" xml:space="preserve">
+    <value>Το πλάνο Δωρεάν δεν αγοράζεται. Για να επιστρέψεις σε αυτό, ακύρωσε το τρέχον πλάνο σου.</value>
+  </data>
+  <data name="AlreadyOnFreePlan" xml:space="preserve">
+    <value>Έχεις ήδη το πλάνο Δωρεάν.</value>
+  </data>
+  <data name="SubscriptionAlreadyCancelled" xml:space="preserve">
+    <value>Το πλάνο {0} έχει ήδη ακυρωθεί. Θα διατηρήσεις την πρόσβαση έως {1}.</value>
+  </data>
+  <data name="SubscriptionJustChanged" xml:space="preserve">
+    <value>Η συνδρομή σου μόλις άλλαξε. Ανανέωσε τη σελίδα και δοκίμασε ξανά.</value>
+  </data>
 </root>

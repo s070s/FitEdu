@@ -1040,5 +1040,50 @@ namespace FitEdu.Shared.Resources.Messages {
                 return ResourceManager.GetString("AdminAccountsCannotBeDeleted", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to This plan isn't available..
+        /// </summary>
+        public static string PlanNotAvailable {
+            get {
+                return ResourceManager.GetString("PlanNotAvailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to The Free plan can't be bought. To return to it, cancel your current plan..
+        /// </summary>
+        public static string FreePlanNeedsNoCheckout {
+            get {
+                return ResourceManager.GetString("FreePlanNeedsNoCheckout", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to You're already on the Free plan..
+        /// </summary>
+        public static string AlreadyOnFreePlan {
+            get {
+                return ResourceManager.GetString("AlreadyOnFreePlan", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0} plan is already cancelled. You'll keep access until {1}..
+        /// </summary>
+        public static string SubscriptionAlreadyCancelled {
+            get {
+                return ResourceManager.GetString("SubscriptionAlreadyCancelled", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Your subscription just changed. Reload the page and try again..
+        /// </summary>
+        public static string SubscriptionJustChanged {
+            get {
+                return ResourceManager.GetString("SubscriptionJustChanged", resourceCulture);
+            }
+        }
     }
 }

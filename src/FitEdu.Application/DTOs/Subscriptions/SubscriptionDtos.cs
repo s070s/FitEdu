@@ -40,7 +40,8 @@ public record PlanFeaturesDto
 }
 
 /// <summary>
-/// Current user's subscription status.
+/// Current user's subscription status. <paramref name="CancelledAt"/> is set when the member has cancelled and
+/// the plan runs on until <paramref name="ExpiresAt"/>.
 /// </summary>
 public record UserSubscriptionStatusDto(
     SubscriptionTier Tier,
@@ -48,7 +49,8 @@ public record UserSubscriptionStatusDto(
     DateTime StartedAt,
     DateTime? ExpiresAt,
     bool IsActive,
-    PlanFeaturesDto? Features
+    PlanFeaturesDto? Features,
+    DateTime? CancelledAt = null
 );
 
 /// <summary>

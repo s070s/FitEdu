@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Claims;
 using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Enums;
 using FitEdu.Shared.Resources;
@@ -154,6 +157,73 @@ public class PricingPageTests : BunitContext
 
         page.WaitForAssertion(() => page.Find(".plan-featured .plan-name").TextContent.ShouldBe("Pro"));
         page.Find(".plan-featured .plan-badge").TextContent.ShouldContain(PricingRes.MostPopular);
+    }
+
+    private static UserSubscriptionStatusDto ProUntilMay(DateTime? cancelledAt = null) =>
+        new(SubscriptionTier.Pro, "Pro", new DateTime(2026, 4, 1), new DateTime(2026, 5, 1, 9, 0, 0, DateTimeKind.Utc), true, null, cancelledAt);
+
+    private IRenderedComponent<Pricing> RenderSignedIn(params Claim[] claims)
+    {
+        UseCulture("en-GB");
+        AddAuthorization().SetAuthorized("maria@test.com").SetClaims(claims);
+        var page = Render<Pricing>();
+        page.WaitForAssertion(() => page.FindAll(".plan-card").Count.ShouldBe(3));
+        return page;
+    }
+
+    [Theory]
+    [InlineData("Payments aren't available yet.", "Payments aren't available yet.")]
+    [InlineData(null, null)]
+    public void Checkout_Refused_ShowsTheReasonAndKeepsThePlans(string? detail, string? expected)
+    {
+        _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>()).Returns(
+            new ApiSaveResult<CheckoutSessionDto>(ApiActionResult.Refused(HttpStatusCode.ServiceUnavailable, detail)));
+        var page = RenderSignedIn();
+
+        page.Find(".btn-select, .btn-upgrade").Click();
+
+        page.WaitForAssertion(() => page.Find("[role=alert]").TextContent.ShouldContain(expected ?? PricingRes.CheckoutFailed));
+        page.FindAll(".plan-card").Count.ShouldBe(3);
+    }
+
+    [Fact]
+    public void Cancelled_ShowsTheEndDateAndNoSecondCancel()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay(cancelledAt: new DateTime(2026, 4, 10)));
+
+        var page = RenderSignedIn();
+
+        page.Find(".current-plan-banner").TextContent.ShouldContain("01/05/2026");
+        page.FindAll(".btn-downgrade").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void PaidPlan_OffersTheWayBackToFree()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+
+        RenderSignedIn().FindAll(".btn-downgrade").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Impersonating_OffersNoPurchaseOrCancel()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+
+        var page = RenderSignedIn(new Claim(UserClaimsBuilder.ImpersonatedByClaim, "admin-1"));
+
+        page.FindAll(".plan-card button").ShouldAllBe(button => button.HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void PlansCannotBeLoaded_SaysSo()
+    {
+        UseCulture("en-GB");
+        _subscriptionConsumer.GetPlansAsync(Arg.Any<string>()).Returns([]);
+
+        var page = Render<Pricing>();
+
+        page.WaitForAssertion(() => page.Find("[role=alert]").TextContent.ShouldBe(PricingRes.FailedToLoadPlans));
     }
 
     protected override void Dispose(bool disposing)

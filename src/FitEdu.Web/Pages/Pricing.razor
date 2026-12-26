@@ -20,6 +20,10 @@
                 <div class="current-plan-banner">
                     <span class="bi bi-patch-check-fill" aria-hidden="true"></span>
                     <span>@PricingRes.CurrentPlanLabel <strong>@TierLabels.Name(_currentStatus.Tier)</strong></span>
+                    @if (_currentStatus is { CancelledAt: not null, ExpiresAt: { } accessEnd })
+                    {
+                        <span>@string.Format(BillingRes.CancelConfirmAccessUntil, SiteClock.ToSiteTime(accessEnd).ToString("d"))</span>
+                    }
                 </div>
             }
         </Authorized>
@@ -31,7 +35,7 @@
     }
     else if (_error is not null)
     {
-        <p class="text-danger">@_error</p>
+        <p class="text-danger" role="alert">@_error</p>
     }
     else
     {
@@ -85,6 +89,10 @@
                             {
                                 <button class="btn-plan btn-current" disabled>@PricingRes.BtnCurrentPlan</button>
                             }
+                            else if (_isImpersonating)
+                            {
+                                @* Only the member buys or cancels; the API refuses it too. *@
+                            }
                             else if (isUpgrade)
                             {
                                 <button class="btn-plan btn-upgrade" @onclick="() => Checkout(plan.Id)" disabled="@_processing">
@@ -93,9 +101,12 @@
                             }
                             else if (plan.Tier == SubscriptionTier.Free && _currentStatus is not null && _currentStatus.Tier > SubscriptionTier.Free)
                             {
-                                <button class="btn-plan btn-downgrade" @onclick="RequestCancel" disabled="@_processing">
-                                    @(_processing ? PricingRes.Processing : PricingRes.BtnDowngradeToFree)
-                                </button>
+                                if (_currentStatus.CancelledAt is null)
+                                {
+                                    <button class="btn-plan btn-downgrade" @onclick="RequestCancel" disabled="@_processing">
+                                        @(_processing ? PricingRes.Processing : PricingRes.BtnDowngradeToFree)
+                                    </button>
+                                }
                             }
                             else if (plan.Price == 0)
                             {
@@ -120,10 +131,10 @@
 
         <p class="pricing-footnote">@PricingRes.Footnote</p>
 
-        @if (_cancelMessage is not null)
+        @if (_actionMessage is not null)
         {
-            <div class="cancel-message @(_cancelSuccess ? "cancel-success" : "cancel-error")">
-                @_cancelMessage
+            <div class="cancel-message @(_actionSucceeded ? "cancel-success" : "cancel-error")" role="@(_actionSucceeded ? "status" : "alert")">
+                @_actionMessage
             </div>
         }
 

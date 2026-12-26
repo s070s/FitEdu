@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using FitEdu.Domain.Enums;
 using FitEdu.Application.DTOs;
+using FitEdu.Shared.Resources.Messages;
 using FitEdu.Web.Consumers;
 using Shouldly;
 using Xunit;
@@ -76,6 +77,41 @@ public class SubscriptionIntegrationTests : IClassFixture<CustomWebAppFactory>
         var response = await client.PostAsync("/api/subscriptions/cancel", content: null);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task BuyThenCancelTwice_TheConsumerCarriesTheAnswersAndTheReasons()
+    {
+        // The test host is Development, where the mock payment assigns the plan at once.
+        var client = await _factory.CreateAuthenticatedClientAsync("Student");
+        var consumer = new SubscriptionConsumer(client, ConsumerTests.TokenProvider(client.DefaultRequestHeaders.Authorization!.Parameter));
+        var pro = (await consumer.GetPlansAsync()).Single(plan => plan.Tier == SubscriptionTier.Pro);
+
+        var unknownPlan = await consumer.CheckoutAsync(Guid.NewGuid());
+        var tooEarly = await consumer.CancelAsync();
+        var bought = await consumer.CheckoutAsync(pro.Id);
+        var cancelled = await consumer.CancelAsync();
+        var again = await consumer.CancelAsync();
+
+        unknownPlan.Outcome.Detail.ShouldBe(ErrorMessagesRes.PlanNotAvailable);
+        tooEarly.Outcome.Detail.ShouldBe(ErrorMessagesRes.AlreadyOnFreePlan);
+        bought.Saved!.Status.ShouldBe("complete");
+        cancelled.Saved!.Message.ShouldContain("Pro");
+        again.Outcome.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var status = await consumer.GetStatusAsync();
+        status!.Tier.ShouldBe(SubscriptionTier.Pro);
+        status.CancelledAt.ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task ImpersonatingAdmin_CannotBuyOrCancel()
+    {
+        var (client, _) = await _factory.CreateImpersonatingClientAsync();
+
+        (await client.PostAsJsonAsync("/api/subscriptions/checkout", new CreateCheckoutRequest(Guid.NewGuid()))).StatusCode
+            .ShouldBe(HttpStatusCode.Forbidden);
+        (await client.PostAsync("/api/subscriptions/cancel", content: null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await client.GetAsync("/api/subscriptions/billing")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

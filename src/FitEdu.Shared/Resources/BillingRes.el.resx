@@ -156,4 +156,13 @@
 	<data name="PlanActive" xml:space="preserve">
 		<value>Ενεργό</value>
 	</data>
+	<data name="CancelledAccessUntil" xml:space="preserve">
+		<value>Το πλάνο {0} ακυρώθηκε. Θα διατηρήσεις την πρόσβαση έως {1}.</value>
+	</data>
+	<data name="CancelledNowFree" xml:space="preserve">
+		<value>Το πλάνο {0} ακυρώθηκε. Έχεις πλέον το πλάνο Δωρεάν.</value>
+	</data>
+	<data name="AccessUntil" xml:space="preserve">
+		<value>Πρόσβαση έως:</value>
+	</data>
 </root>

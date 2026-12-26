@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using FitEdu.Web.Consumers;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
@@ -13,16 +14,18 @@ public partial class Pricing
 {
     [Inject] private ISubscriptionConsumer SubscriptionService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthStateProvider { get; set; } = default!;
     [Inject] private ILogger<Pricing> _logger { get; set; } = default!;
 
     private List<SubscriptionPlanDto> _plans = [];
     private UserSubscriptionStatusDto? _currentStatus;
     private bool _loading = true;
     private bool _processing;
+    private bool _isImpersonating;
     private bool _showCancelConfirm;
     private string? _error;
-    private string? _cancelMessage;
-    private bool _cancelSuccess;
+    private string? _actionMessage;
+    private bool _actionSucceeded;
 
     private static string CurrentLang =>
         CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "el" ? "el" : "en";
@@ -68,7 +71,11 @@ public partial class Pricing
     {
         try
         {
+            var state = await AuthStateProvider.GetAuthenticationStateAsync();
+            _isImpersonating = state.User.HasClaim(claim => claim.Type == UserClaimsBuilder.ImpersonatedByClaim);
             _plans = await SubscriptionService.GetPlansAsync(CurrentLang);
+            if (_plans.Count == 0) // the client answers an empty list when the API could not be reached
+                _error = PricingRes.FailedToLoadPlans;
             _currentStatus = await SubscriptionService.GetStatusAsync();
         }
         catch (Exception ex)
@@ -85,24 +92,21 @@ public partial class Pricing
     private async Task Checkout(Guid planId)
     {
         _processing = true;
-        _cancelMessage = null;
+        _actionSucceeded = false;
+        _actionMessage = null;
         try
         {
-            var session = await SubscriptionService.CheckoutAsync(planId);
-            if (session is not null && !string.IsNullOrEmpty(session.CheckoutUrl))
-            {
-                Navigation.NavigateTo(session.CheckoutUrl, forceLoad: false);
-            }
+            var result = await SubscriptionService.CheckoutAsync(planId);
+            if (!result.Outcome.Succeeded)
+                _actionMessage = result.Outcome.Detail ?? PricingRes.CheckoutFailed;
+            else if (!string.IsNullOrEmpty(result.Saved?.CheckoutUrl))
+                Navigation.NavigateTo(result.Saved.CheckoutUrl, forceLoad: false);
             else
-            {
-                // Reload status after successful mock checkout
                 _currentStatus = await SubscriptionService.GetStatusAsync();
-                _error = null;
-            }
         }
         catch (Exception ex)
         {
-            _error = PricingRes.CheckoutFailed;
+            _actionMessage = PricingRes.CheckoutFailed;
             LogCheckoutFailed(_logger, ex, planId);
         }
         finally
@@ -114,25 +118,18 @@ public partial class Pricing
     private async Task CancelSubscription()
     {
         _processing = true;
-        _cancelMessage = null;
+        _actionMessage = null;
         try
         {
             var result = await SubscriptionService.CancelAsync();
-            if (result is not null)
-            {
-                _cancelSuccess = result.Success;
-                _cancelMessage = result.Message;
-
-                if (result.Success)
-                {
-                    _currentStatus = await SubscriptionService.GetStatusAsync();
-                }
-            }
+            _actionSucceeded = result.Outcome.Succeeded;
+            _actionMessage = result.Saved?.Message ?? result.Outcome.Detail ?? PricingRes.FailedToCancel;
+            _currentStatus = await SubscriptionService.GetStatusAsync() ?? _currentStatus;
         }
         catch (Exception ex)
         {
-            _cancelSuccess = false;
-            _cancelMessage = PricingRes.FailedToCancel;
+            _actionSucceeded = false;
+            _actionMessage = PricingRes.FailedToCancel;
             LogCancelSubscriptionFailed(_logger, ex);
         }
         finally

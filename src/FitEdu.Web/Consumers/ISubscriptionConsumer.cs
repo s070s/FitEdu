@@ -10,7 +10,11 @@ public interface ISubscriptionConsumer
     /// <summary>Active plans with the description in <paramref name="lang"/> ("en" or "el").</summary>
     Task<List<SubscriptionPlanDto>> GetPlansAsync(string lang = "en");
     Task<UserSubscriptionStatusDto?> GetStatusAsync();
-    Task<CheckoutSessionDto?> CheckoutAsync(Guid planId);
-    Task<CancelSubscriptionResultDto?> CancelAsync();
+
+    /// <summary>Buys a plan; a refusal carries the API's reason for the page to show.</summary>
+    Task<ApiSaveResult<CheckoutSessionDto>> CheckoutAsync(Guid planId);
+
+    /// <summary>Cancels the current plan; a refusal carries the API's reason for the page to show.</summary>
+    Task<ApiSaveResult<CancelSubscriptionResultDto>> CancelAsync();
     Task<BillingOverviewDto?> GetBillingOverviewAsync(int page = 1, int pageSize = 10, string sortBy = "createdat", string sortDir = "desc");
 }

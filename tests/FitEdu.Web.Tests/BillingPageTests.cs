@@ -1,11 +1,16 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Claims;
 using Bunit;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
+using FitEdu.Shared.Resources;
+using FitEdu.Shared.Resources.Messages;
 using FitEdu.TestSupport;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Pages;
@@ -79,5 +84,80 @@ public class BillingPageTests : BunitContext
         page.Find(".tx-type").TextContent.ShouldBe("Αναβάθμιση");
         page.FindAll(".tx-description").ShouldBeEmpty();
         page.Markup.ShouldNotContain(EnglishDescription);
+    }
+
+    private void ReturnsAPlan(DateTime? cancelledAt)
+    {
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(new BillingOverviewDto
+            {
+                CurrentSubscription = new UserSubscriptionStatusDto(SubscriptionTier.Pro, "Pro", new DateTime(2026, 4, 1),
+                    new DateTime(2026, 5, 1, 9, 0, 0, DateTimeKind.Utc), true, null, cancelledAt)
+            });
+    }
+
+    [Fact]
+    public void LoadFails_SaysSoAndTriesAgain()
+    {
+        UseCulture("en-GB");
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns((BillingOverviewDto?)null);
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find("[role=alert]").TextContent.ShouldBe(ErrorMessagesRes.FailedToLoadBilling));
+        ReturnsAPlan(cancelledAt: null);
+
+        page.Find("button.btn-secondary").Click();
+
+        page.WaitForAssertion(() => page.FindAll(".current-plan-card").Count.ShouldBe(1));
+    }
+
+    [Fact]
+    public void Cancel_ShowsTheApisWordsThenTheEndDateWithoutASecondCancel()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+        _subscriptionConsumer.CancelAsync().Returns(new ApiSaveResult<CancelSubscriptionResultDto>(
+            ApiActionResult.Success, new CancelSubscriptionResultDto(true, "Your Pro plan has been cancelled.")));
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find(".btn-cancel-plan"));
+        page.Find(".btn-cancel-plan").Click();
+        ReturnsAPlan(cancelledAt: new DateTime(2026, 4, 10));
+
+        page.Find(".btn-warning").Click();
+
+        page.WaitForAssertion(() => page.Find(".cancel-msg[role=status]").TextContent.ShouldContain("has been cancelled"));
+        page.Find(".plan-dates").TextContent.ShouldContain(BillingRes.AccessUntil);
+        page.FindAll(".btn-cancel-plan").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Cancel_Refused_ShowsTheReason()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+        _subscriptionConsumer.CancelAsync().Returns(new ApiSaveResult<CancelSubscriptionResultDto>(
+            ApiActionResult.Refused(HttpStatusCode.Conflict, ErrorMessagesRes.SubscriptionJustChanged)));
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find(".btn-cancel-plan"));
+        page.Find(".btn-cancel-plan").Click();
+
+        page.Find(".btn-warning").Click();
+
+        page.WaitForAssertion(() => page.Find(".cancel-msg[role=alert]").TextContent.ShouldContain(ErrorMessagesRes.SubscriptionJustChanged));
+    }
+
+    [Fact]
+    public void Impersonating_OffersNoCancel()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+        AddAuthorization().SetAuthorized("maria@test.com").SetClaims(new Claim(UserClaimsBuilder.ImpersonatedByClaim, "admin-1"));
+
+        var page = Render<Billing>();
+
+        page.WaitForAssertion(() => page.FindAll(".current-plan-card").Count.ShouldBe(1));
+        page.FindAll(".btn-cancel-plan").ShouldBeEmpty();
     }
 }

@@ -23,13 +23,15 @@ namespace FitEdu.Web.Tests;
 public class ConsumerTests
 {
     // A no-op token provider for consumer tests: the stubbed handler ignores auth, and an
-    // anonymous principal yields a null token (the IAuthService substitute returns null).
-    internal static ApiTokenProvider TokenProvider()
+    // anonymous principal yields no token unless a test that calls the real API passes one.
+    internal static ApiTokenProvider TokenProvider(string? token = null)
     {
         var authState = Substitute.For<AuthenticationStateProvider>();
         authState.GetAuthenticationStateAsync()
             .Returns(Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()))));
-        return new ApiTokenProvider(authState, Substitute.For<IAuthService>());
+        var authService = Substitute.For<IAuthService>();
+        authService.GetTokenAsync(Arg.Any<ClaimsPrincipal>()).Returns(token);
+        return new ApiTokenProvider(authState, authService);
     }
 
     // ---- CourseConsumer ------------------------------------------------------

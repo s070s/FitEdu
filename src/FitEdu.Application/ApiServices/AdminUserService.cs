@@ -46,9 +46,10 @@ public partial class AdminUserService(
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
 
         var users = await query
-            .ApplySort(sortBy, sortDir)
+            .ApplySort(sortBy, sortDir, now)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
@@ -69,7 +70,8 @@ public partial class AdminUserService(
 
         // Single query: active subscription tier per user; users without one are Free
         var userTierPairs = await context.UserSubscriptions
-            .Where(us => userIds.Contains(us.UserId) && us.IsActive)
+            .CurrentlyActive(now)
+            .Where(us => userIds.Contains(us.UserId))
             .Select(us => new { us.UserId, us.SubscriptionPlan.Tier })
             .ToListAsync(cancellationToken);
 

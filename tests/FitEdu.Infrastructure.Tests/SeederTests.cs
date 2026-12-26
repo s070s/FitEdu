@@ -101,6 +101,38 @@ public sealed class SeederTests : IDisposable
         (await db.SubscriptionPlans.CountAsync()).ShouldBe(3);
     }
 
+    [Fact]
+    public async Task SubscriptionPlanSeeder_OldDatabase_UpdatesInPlaceAndKeepsIdsAndSwitches()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var plus = new SubscriptionPlan { Id = Guid.NewGuid(), Name = "Plus", Tier = SubscriptionTier.Plus, Description = "old words", Price = 5m, IsActive = false };
+        var yearly = new SubscriptionPlan { Id = Guid.NewGuid(), Name = "Pro Yearly", Tier = SubscriptionTier.Pro, Price = 199m };
+        db.SubscriptionPlans.AddRange(plus, yearly);
+        await db.SaveChangesAsync();
+
+        await SubscriptionPlanSeeder.SeedAsync(db, NullLogger.Instance);
+
+        var plans = await db.SubscriptionPlans.AsNoTracking().ToListAsync();
+        plans.Select(plan => plan.Name).ShouldBe(["Free", "Plus", "Pro Yearly"], ignoreOrder: true); // no second Pro next to the hand-made one
+        var stored = plans.Single(plan => plan.Id == plus.Id);
+        stored.Price.ShouldBe(9.99m);
+        stored.Description!.ShouldContain("Every Free and Plus programme");
+        stored.UpdatedAt.ShouldNotBeNull();
+        stored.IsActive.ShouldBeFalse();
+        plans.Single(plan => plan.Id == yearly.Id).Price.ShouldBe(199m);
+    }
+
+    [Fact]
+    public async Task SubscriptionPlanSeeder_NothingToChange_WritesNothing()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        await SubscriptionPlanSeeder.SeedAsync(db, NullLogger.Instance);
+
+        await SubscriptionPlanSeeder.SeedAsync(db, NullLogger.Instance);
+
+        (await db.SubscriptionPlans.CountAsync(plan => plan.UpdatedAt != null)).ShouldBe(0);
+    }
+
     // ---- BlogArticleSeeder ---------------------------------------------------
 
     [Fact]

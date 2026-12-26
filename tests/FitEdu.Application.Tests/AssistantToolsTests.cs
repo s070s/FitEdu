@@ -30,7 +30,7 @@ public class AssistantToolsTests : IClassFixture<RealExerciseLibraryDatabase>
         _library = library;
     }
 
-    private static AssistantTools NewTools(ApplicationDbContext db) => new(db, new ExerciseService(db, new MemoryCache(new MemoryCacheOptions())));
+    private static AssistantTools NewTools(ApplicationDbContext db) => new(db, new ExerciseService(db, new MemoryCache(new MemoryCacheOptions())), TimeProvider.System);
 
     private static Course NewCourse(string titleEn, string? titleEl = null, bool published = true,
         Category? category = null, params int[] lessonsPerModule)

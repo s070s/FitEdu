@@ -1,9 +1,11 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.Common;
 using FitEdu.Application.DTOs;
@@ -12,6 +14,8 @@ using FitEdu.Application.ApiServices;
 using FitEdu.Infrastructure.Data;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
+using FitEdu.Domain.Identity;
+using FitEdu.Shared.Resources.Messages;
 using Shouldly;
 using Xunit;
 
@@ -22,7 +26,8 @@ public class SubscriptionServiceTests
     private const string UserId = "user-1";
 
     private static SubscriptionService NewService(
-        ApplicationDbContext db, bool mockPayment = true, INotificationDispatcher? notifications = null, bool isDevelopment = true)
+        ApplicationDbContext db, bool mockPayment = true, INotificationDispatcher? notifications = null, bool isDevelopment = true,
+        TimeProvider? timeProvider = null)
     {
         var paymentOptions = Options.Create(new PaymentOptions { MockEnabled = mockPayment });
 
@@ -31,7 +36,7 @@ public class SubscriptionServiceTests
 
         return new SubscriptionService(
             db, NullLogger<SubscriptionService>.Instance, new MemoryCache(new MemoryCacheOptions()),
-            notifications ?? Substitute.For<INotificationDispatcher>(), paymentOptions, environment);
+            notifications ?? Substitute.For<INotificationDispatcher>(), paymentOptions, environment, timeProvider ?? TimeProvider.System);
     }
 
     private static SubscriptionPlan Plan(
@@ -231,13 +236,14 @@ public class SubscriptionServiceTests
     // ---- CreateCheckoutSessionAsync -----------------------------------------
 
     [Fact]
-    public async Task CreateCheckout_PlanMissing_ReturnsError()
+    public async Task CreateCheckout_PlanMissing_IsRefusedWithAReason()
     {
         await using var db = DbContextFactory.CreateInMemory();
 
         var result = await NewService(db).CreateCheckoutSessionAsync(UserId, Guid.NewGuid());
 
-        result.Status.ShouldBe("error: plan not found");
+        result.StatusCode.ShouldBe(400);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.PlanNotAvailable);
     }
 
     [Fact]
@@ -250,7 +256,8 @@ public class SubscriptionServiceTests
 
         var result = await NewService(db, mockPayment: false).CreateCheckoutSessionAsync(UserId, plan.Id);
 
-        result.Status.ShouldBe("pending_payment");
+        result.StatusCode.ShouldBe(503);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.PaymentNotAvailable);
         (await db.UserSubscriptions.CountAsync()).ShouldBe(0);
         (await db.BillingTransactions.CountAsync()).ShouldBe(0);
     }
@@ -265,8 +272,8 @@ public class SubscriptionServiceTests
 
         var result = await NewService(db).CreateCheckoutSessionAsync(UserId, plan.Id);
 
-        result.Status.ShouldBe("complete");
-        result.CheckoutUrl.ShouldNotBeNull();
+        result.Value!.Status.ShouldBe("complete");
+        result.Value.CheckoutUrl.ShouldNotBeNull();
         (await db.BillingTransactions.SingleAsync()).Type.ShouldBe(BillingTransactionType.Purchase);
     }
 
@@ -297,7 +304,8 @@ public class SubscriptionServiceTests
         var result = await NewService(db, mockPayment: true, isDevelopment: false)
             .CreateCheckoutSessionAsync(UserId, plan.Id);
 
-        result.Status.ShouldBe("pending_payment");
+        result.StatusCode.ShouldBe(503);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.PaymentNotAvailable);
         (await db.UserSubscriptions.CountAsync()).ShouldBe(0);
         (await db.BillingTransactions.CountAsync()).ShouldBe(0);
     }
@@ -439,7 +447,7 @@ public class SubscriptionServiceTests
 
         var result = await NewService(db).CancelSubscriptionAsync(UserId);
 
-        result.Success.ShouldBeFalse();
+        result.IsSuccess.ShouldBeFalse();
     }
 
     [Fact]
@@ -451,7 +459,7 @@ public class SubscriptionServiceTests
         db.UserSubscriptions.Add(ActiveSub(free));
         await db.SaveChangesAsync();
 
-        (await NewService(db).CancelSubscriptionAsync(UserId)).Success.ShouldBeFalse();
+        (await NewService(db).CancelSubscriptionAsync(UserId)).IsSuccess.ShouldBeFalse();
     }
 
     [Fact]
@@ -463,7 +471,7 @@ public class SubscriptionServiceTests
         db.UserSubscriptions.Add(ActiveSub(pro));
         await db.SaveChangesAsync();
 
-        (await NewService(db).CancelSubscriptionAsync(UserId)).Success.ShouldBeFalse();
+        (await NewService(db).CancelSubscriptionAsync(UserId)).IsSuccess.ShouldBeFalse();
     }
 
     [Fact]
@@ -479,7 +487,7 @@ public class SubscriptionServiceTests
 
         var result = await NewService(db).CancelSubscriptionAsync(UserId);
 
-        result.Success.ShouldBeTrue();
+        result.IsSuccess.ShouldBeTrue();
         var active = await db.UserSubscriptions.SingleAsync(s => s.IsActive);
         active.SubscriptionPlanId.ShouldBe(free.Id);
         (await db.BillingTransactions.SingleAsync()).Type.ShouldBe(BillingTransactionType.Downgrade);
@@ -501,12 +509,178 @@ public class SubscriptionServiceTests
 
         var result = await NewService(db).CancelSubscriptionAsync(UserId);
 
-        result.Success.ShouldBeTrue();
+        result.IsSuccess.ShouldBeTrue();
         var active = await db.UserSubscriptions.SingleAsync(s => s.IsActive);
         active.SubscriptionPlanId.ShouldBe(pro.Id);
         active.CancelledAt.ShouldNotBeNull();
         active.ExpiresAt.ShouldBe(expiresAt);
         (await db.BillingTransactions.CountAsync()).ShouldBe(0);
+    }
+
+    // ---- FE-PIECE-09: dates, limits, conflicts, messages -----------------------
+
+    private static readonly DateTime Now = new(2026, 1, 31, 12, 0, 0, DateTimeKind.Utc);
+
+    private static async Task<ApplicationDbContext> DbWithAsync(params object[] rows)
+    {
+        var db = DbContextFactory.CreateInMemory();
+        db.AddRange(rows);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return db;
+    }
+
+    [Theory]
+    [InlineData(BillingPeriod.Monthly, "2026-02-28")]
+    [InlineData(BillingPeriod.Quarterly, "2026-04-30")]
+    [InlineData(BillingPeriod.Yearly, "2027-01-31")]
+    public async Task CreateCheckout_EndsAtTheEndOfThePeriod(BillingPeriod period, string expectedDay)
+    {
+        var plan = Plan("P", SubscriptionTier.Pro, 1m, period);
+        await using var db = await DbWithAsync(plan);
+
+        await NewService(db, timeProvider: new FixedTimeProvider(Now)).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        var sub = await db.UserSubscriptions.SingleAsync();
+        sub.StartedAt.ShouldBe(Now);
+        sub.ExpiresAt!.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture).ShouldBe(expectedDay);
+    }
+
+    [Fact]
+    public async Task CreateCheckout_RenewedEarly_AddsAPeriodToTheRunningOne()
+    {
+        var plan = Plan("Plus", SubscriptionTier.Plus, 9.99m);
+        await using var db = await DbWithAsync(plan, ActiveSub(plan, Now.AddDays(10)));
+
+        await NewService(db, timeProvider: new FixedTimeProvider(Now)).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        (await db.UserSubscriptions.SingleAsync(s => s.IsActive)).ExpiresAt.ShouldBe(Now.AddDays(10).AddMonths(1));
+    }
+
+    [Fact]
+    public async Task CreateCheckout_AfterThePlanEndedButBeforeTheSweep_IsAPurchaseFromToday()
+    {
+        var plan = Plan("Plus", SubscriptionTier.Plus, 9.99m);
+        await using var db = await DbWithAsync(plan, ActiveSub(plan, Now));
+
+        await NewService(db, timeProvider: new FixedTimeProvider(Now)).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        (await db.BillingTransactions.SingleAsync()).Type.ShouldBe(BillingTransactionType.Purchase);
+        (await db.UserSubscriptions.SingleAsync(s => s.IsActive)).ExpiresAt.ShouldBe(Now.AddMonths(1));
+    }
+
+    [Fact]
+    public async Task CreateCheckout_FreePlan_IsRefusedAndKeepsThePaidPlan()
+    {
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        var free = Plan("Free", SubscriptionTier.Free, 0m, BillingPeriod.Lifetime);
+        await using var db = await DbWithAsync(pro, free, ActiveSub(pro, Now.AddDays(10)));
+        var service = NewService(db, timeProvider: new FixedTimeProvider(Now));
+
+        var result = await service.CreateCheckoutSessionAsync(UserId, free.Id);
+
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.FreePlanNeedsNoCheckout);
+        (await service.GetUserTierAsync(UserId)).ShouldBe(SubscriptionTier.Pro);
+    }
+
+    [Fact]
+    public async Task CreateCheckout_NotificationFails_ThePlanIsStillActive()
+    {
+        var plan = Plan("Pro", SubscriptionTier.Pro, 20m);
+        await using var db = await DbWithAsync(plan);
+        var notifications = Substitute.For<INotificationDispatcher>();
+        notifications.DispatchAsync(default!, default, default!, default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("hub down"));
+
+        var result = await NewService(db, notifications: notifications).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        result.IsSuccess.ShouldBeTrue();
+        (await db.UserSubscriptions.CountAsync(s => s.IsActive)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task CreateCheckout_AnotherRequestWonTheRace_AnswersAConflictAndSendsNothing()
+    {
+        await using var db = DbContextFactory.CreateSqlite();
+        db.Users.Add(new ApplicationUser { Id = UserId, UserName = "m", FirstName = "Maria", LastName = "Papa" });
+        var plan = Plan("Pro", SubscriptionTier.Pro, 20m);
+        db.SubscriptionPlans.Add(plan);
+        await db.SaveChangesAsync();
+        // Staged but not yet stored: the service does not see it, and its own row then breaks the unique index.
+        db.UserSubscriptions.Add(ActiveSub(plan));
+        var notifications = Substitute.For<INotificationDispatcher>();
+
+        var result = await NewService(db, notifications: notifications).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        result.StatusCode.ShouldBe(409);
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.SubscriptionJustChanged);
+        notifications.ReceivedCalls().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Cancel_Twice_IsRefusedTheSecondTimeAndKeepsTheFirstDate()
+    {
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, Now.AddDays(10)));
+        await NewService(db, timeProvider: new FixedTimeProvider(Now)).CancelSubscriptionAsync(UserId);
+
+        var again = await NewService(db, timeProvider: new FixedTimeProvider(Now.AddDays(1))).CancelSubscriptionAsync(UserId);
+
+        again.StatusCode.ShouldBe(409);
+        (await db.UserSubscriptions.SingleAsync()).CancelledAt.ShouldBe(Now);
+    }
+
+    [Fact]
+    public async Task Cancel_AfterThePlanEndedButBeforeTheSweep_SaysAlreadyFree()
+    {
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, Now));
+
+        var result = await NewService(db, timeProvider: new FixedTimeProvider(Now)).CancelSubscriptionAsync(UserId);
+
+        result.ErrorMessage.ShouldBe(ErrorMessagesRes.AlreadyOnFreePlan);
+    }
+
+    [Fact]
+    public async Task Cancel_GreekMember_ReadsGreekWithTheDateInTheMembersTimeZone()
+    {
+        using var culture = new CultureScope();
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("el-GR");
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        // 22:30 UTC on 31 March is already 1 April in Athens.
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, new DateTime(2026, 3, 31, 22, 30, 0, DateTimeKind.Utc)));
+
+        var result = await NewService(db, timeProvider: new FixedTimeProvider(Now)).CancelSubscriptionAsync(UserId);
+
+        result.Value!.Message.ShouldBe("Το πλάνο Pro ακυρώθηκε. Θα διατηρήσεις την πρόσβαση έως 1/4/2026.");
+    }
+
+    [Fact]
+    public async Task GetUserStatus_AfterCancelling_CarriesTheCancellationDate()
+    {
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, Now.AddDays(10)));
+        var service = NewService(db, timeProvider: new FixedTimeProvider(Now));
+        (await service.GetUserStatusAsync(UserId)).CancelledAt.ShouldBeNull();
+
+        await service.CancelSubscriptionAsync(UserId);
+
+        var status = await service.GetUserStatusAsync(UserId);
+        status.CancelledAt.ShouldBe(Now);
+        status.Tier.ShouldBe(SubscriptionTier.Pro);
+    }
+
+    [Fact]
+    public async Task GetUserStatus_EndingInAMoment_IsNotCachedPastTheEnd()
+    {
+        var pro = Plan("Pro", SubscriptionTier.Pro, 20m);
+        var end = DateTime.UtcNow.AddMilliseconds(300);
+        await using var db = await DbWithAsync(pro, ActiveSub(pro, end));
+        var service = NewService(db);
+        (await service.GetUserStatusAsync(UserId)).Tier.ShouldBe(SubscriptionTier.Pro);
+
+        await Task.Delay(TimeSpan.FromMilliseconds(600));
+
+        (await service.GetUserStatusAsync(UserId)).Tier.ShouldBe(SubscriptionTier.Free);
     }
 
     // ---- GetBillingOverviewAsync --------------------------------------------

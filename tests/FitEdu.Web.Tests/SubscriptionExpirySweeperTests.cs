@@ -1,10 +1,11 @@
-using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using FitEdu.Application.ApiInterfaces;
+using FitEdu.Application.Common;
 using FitEdu.Application.Data;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
@@ -34,16 +35,7 @@ public class SubscriptionExpirySweeperTests
         services.AddSingleton(_ => notifications ?? Substitute.For<INotificationDispatcher>());
         var provider = services.BuildServiceProvider();
 
-        return new SubscriptionExpirySweeper(provider, NullLogger<SubscriptionExpirySweeper>.Instance);
-    }
-
-    // SweepExpiredSubscriptionsAsync is private on the sealed BackgroundService; invoke it
-    // directly to test the sweep logic without waiting out the real poll interval.
-    private static Task RunSweep(SubscriptionExpirySweeper sweeper, CancellationToken ct)
-    {
-        var method = typeof(SubscriptionExpirySweeper).GetMethod(
-            "SweepExpiredSubscriptionsAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        return (Task)method.Invoke(sweeper, [ct])!;
+        return new SubscriptionExpirySweeper(provider, NullLogger<SubscriptionExpirySweeper>.Instance, TimeProvider.System);
     }
 
     [Fact]
@@ -63,7 +55,7 @@ public class SubscriptionExpirySweeperTests
         });
         await db.SaveChangesAsync();
 
-        await RunSweep(Build(db), CancellationToken.None);
+        await Build(db).SweepExpiredSubscriptionsAsync(CancellationToken.None);
 
         var active = await db.UserSubscriptions.SingleAsync(s => s.IsActive);
         active.SubscriptionPlanId.ShouldBe(free.Id);
@@ -89,7 +81,7 @@ public class SubscriptionExpirySweeperTests
         });
         await db.SaveChangesAsync();
 
-        await RunSweep(Build(db), CancellationToken.None);
+        await Build(db).SweepExpiredSubscriptionsAsync(CancellationToken.None);
 
         (await db.UserSubscriptions.SingleAsync()).SubscriptionPlanId.ShouldBe(pro.Id);
         (await db.BillingTransactions.CountAsync()).ShouldBe(0);
@@ -111,7 +103,7 @@ public class SubscriptionExpirySweeperTests
         });
         await db.SaveChangesAsync();
 
-        await RunSweep(Build(db), CancellationToken.None);
+        await Build(db).SweepExpiredSubscriptionsAsync(CancellationToken.None);
 
         (await db.UserSubscriptions.SingleAsync()).IsActive.ShouldBeTrue();
     }
@@ -132,10 +124,96 @@ public class SubscriptionExpirySweeperTests
         });
         await db.SaveChangesAsync();
 
-        await RunSweep(Build(db), CancellationToken.None);
+        await Build(db).SweepExpiredSubscriptionsAsync(CancellationToken.None);
 
         // No Free plan exists to revert to — the sweeper logs and retries next cycle rather
         // than leaving the user in a planless state.
         (await db.UserSubscriptions.SingleAsync()).IsActive.ShouldBeTrue();
+    }
+
+    /// <summary>While on, refuses to save a new subscription of one member, as a conflicting change of theirs would.</summary>
+    private sealed class OneMemberFails(string userId) : SaveChangesInterceptor
+    {
+        public bool On { get; set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            On && eventData.Context!.ChangeTracker.Entries<UserSubscription>().Any(entry => entry.State == EntityState.Added && entry.Entity.UserId == userId)
+                ? throw new DbUpdateException("unique index")
+                : base.SavingChangesAsync(eventData, result, cancellationToken);
+    }
+
+    [Fact]
+    public async Task Sweep_OneMemberFails_TheOthersAreRevertedToldAndReadAgain()
+    {
+        var conflict = new OneMemberFails("conflicting");
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .AddInterceptors(conflict)
+            .Options;
+        var pro = Plan("Pro", SubscriptionTier.Pro);
+        await using (var seed = new ApplicationDbContext(options))
+        {
+            seed.SubscriptionPlans.AddRange(pro, Plan("Free", SubscriptionTier.Free));
+            foreach (var userId in new[] { "conflicting", "second", "third" })
+            {
+                seed.UserSubscriptions.Add(new UserSubscription
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    SubscriptionPlanId = pro.Id,
+                    ExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+                });
+            }
+            await seed.SaveChangesAsync();
+        }
+        conflict.On = true;
+        var cache = new MemoryCache(new MemoryCacheOptions());
+        cache.Set(SubscriptionCacheKeys.Status("second"), "still Pro");
+        var notifications = Substitute.For<INotificationDispatcher>();
+        var services = new ServiceCollection();
+        services.AddScoped<IApplicationDbContext>(_ => new ApplicationDbContext(options));
+        services.AddSingleton<IMemoryCache>(cache);
+        services.AddSingleton(notifications);
+        await using var provider = services.BuildServiceProvider();
+
+        await new SubscriptionExpirySweeper(provider, NullLogger<SubscriptionExpirySweeper>.Instance, TimeProvider.System)
+            .SweepExpiredSubscriptionsAsync(CancellationToken.None);
+
+        await using var db = new ApplicationDbContext(options);
+        var tiers = await db.UserSubscriptions.Include(s => s.SubscriptionPlan).Where(s => s.IsActive)
+            .ToDictionaryAsync(s => s.UserId, s => s.SubscriptionPlan.Tier);
+        tiers["conflicting"].ShouldBe(SubscriptionTier.Pro);
+        tiers["second"].ShouldBe(SubscriptionTier.Free);
+        tiers["third"].ShouldBe(SubscriptionTier.Free);
+        cache.TryGetValue(SubscriptionCacheKeys.Status("second"), out _).ShouldBeFalse();
+        await notifications.Received(1).DispatchAsync("third", NotificationType.SubscriptionExpiring, "SubscriptionExpired",
+            Arg.Any<IReadOnlyList<string>>(), "/pricing", Arg.Any<CancellationToken>());
+        await notifications.DidNotReceive().DispatchAsync("conflicting", Arg.Any<NotificationType>(), Arg.Any<string>(),
+            Arg.Any<IReadOnlyList<string>>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Service_StartsWithASweepAndStopsQuietly()
+    {
+        await using var db = DbContextFactory.CreateInMemory();
+        var pro = Plan("Pro", SubscriptionTier.Pro);
+        db.SubscriptionPlans.AddRange(pro, Plan("Free", SubscriptionTier.Free));
+        db.UserSubscriptions.Add(new UserSubscription
+        {
+            Id = Guid.NewGuid(), UserId = UserId, SubscriptionPlanId = pro.Id, ExpiresAt = DateTime.UtcNow.AddDays(-1)
+        });
+        await db.SaveChangesAsync();
+        var told = new TaskCompletionSource();
+        var notifications = Substitute.For<INotificationDispatcher>();
+        notifications.WhenForAnyArgs(n => n.DispatchAsync(default!, default, default!, default, default, default)).Do(_ => told.TrySetResult());
+        using var sweeper = Build(db, notifications);
+
+        await sweeper.StartAsync(CancellationToken.None);
+        await told.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await sweeper.StopAsync(CancellationToken.None);
+
+        sweeper.ExecuteTask!.IsCompletedSuccessfully.ShouldBeTrue();
+        (await db.UserSubscriptions.CountAsync(s => s.IsActive && s.SubscriptionPlan.Tier == SubscriptionTier.Free)).ShouldBe(1);
     }
 }

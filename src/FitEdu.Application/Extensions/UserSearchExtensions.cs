@@ -11,8 +11,9 @@ public static class UserSearchExtensions
     /// Always appends .ThenBy(Email) as a stable tie-breaker across pages.
     /// </summary>
     public static IQueryable<ApplicationUser> ApplySort(
-        this IQueryable<ApplicationUser> query, string? sortBy, string? sortDir)
+        this IQueryable<ApplicationUser> query, string? sortBy, string? sortDir, DateTime now)
     {
+        var isCurrent = UserSubscriptionExtensions.IsCurrentAt(now);
         var ordered = (sortBy?.ToLowerInvariant(), sortDir?.ToLowerInvariant()) switch
         {
             ("firstname", "desc") => query.OrderByDescending(u => u.FirstName).ThenBy(u => u.LastName),
@@ -28,16 +29,16 @@ public static class UserSearchExtensions
             // Nullable LastSeenAt: never-seen users have NULL, which sorts before any date.
             ("lastseenat", "desc") => query.OrderByDescending(u => u.LastSeenAt),
             ("lastseenat", _) => query.OrderBy(u => u.LastSeenAt),
-            // Tier is not a user column — it is derived from the active subscription's plan,
+            // Tier is not a user column — it is derived from the current subscription's plan,
             // so sort via a correlated subquery (translates to SELECT TOP 1; the filtered
             // unique index guarantees at most one active subscription per user).
-            // No active subscription means Free (0).
-            ("tier", "desc") => query.OrderByDescending(u => u.UserSubscriptions
-                .Where(s => s.IsActive)
+            // No current subscription means Free (0).
+            ("tier", "desc") => query.OrderByDescending(u => u.UserSubscriptions.AsQueryable()
+                .Where(isCurrent)
                 .Select(s => (int?)s.SubscriptionPlan.Tier)
                 .FirstOrDefault() ?? 0),
-            ("tier", _) => query.OrderBy(u => u.UserSubscriptions
-                .Where(s => s.IsActive)
+            ("tier", _) => query.OrderBy(u => u.UserSubscriptions.AsQueryable()
+                .Where(isCurrent)
                 .Select(s => (int?)s.SubscriptionPlan.Tier)
                 .FirstOrDefault() ?? 0),
             ("email", "desc") => query.OrderByDescending(u => u.Email),

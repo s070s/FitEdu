@@ -6,9 +6,13 @@ using FitEdu.Application.DTOs;
 using FitEdu.Application.ApiInterfaces;
 using FitEdu.Application.Common;
 using FitEdu.Application.Data;
+using FitEdu.Application.Extensions;
 using FitEdu.Domain.Entities;
 using FitEdu.Domain.Enums;
 using FitEdu.Domain.Extensions;
+using FitEdu.Shared.Resources;
+using FitEdu.Shared.Resources.Messages;
+using System.Globalization;
 using System.Text.Json;
 
 namespace FitEdu.Application.ApiServices;
@@ -23,20 +27,25 @@ public partial class SubscriptionService : ISubscriptionService
     private readonly ILogger<SubscriptionService> _logger;
     private readonly IMemoryCache _cache;
     private readonly INotificationDispatcher _notifications;
+    private readonly TimeProvider _timeProvider;
     private readonly bool _mockPaymentEnabled;
+
+    private static readonly TimeSpan StatusCacheTime = TimeSpan.FromSeconds(30);
 
     private static readonly JsonSerializerOptions PlanFeaturesJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    private static string StatusCacheKey(string userId) => $"sub_status:{userId}";
+    private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
     public SubscriptionService(
         IApplicationDbContext db, ILogger<SubscriptionService> logger, IMemoryCache cache,
-        INotificationDispatcher notifications, IOptions<PaymentOptions> paymentOptions, IHostEnvironment environment)
+        INotificationDispatcher notifications, IOptions<PaymentOptions> paymentOptions, IHostEnvironment environment,
+        TimeProvider timeProvider)
     {
         _db = db;
         _logger = logger;
         _cache = cache;
         _notifications = notifications;
+        _timeProvider = timeProvider;
         // BIZ-4: the mock-payment grant path must never run outside Development, regardless of
         // how Payment:MockEnabled is set — a config flag alone is one accidental copy-paste away
         // from granting free upgrades in a real environment.
@@ -82,18 +91,19 @@ public partial class SubscriptionService : ISubscriptionService
     public async Task<UserSubscriptionStatusDto> GetUserStatusAsync(
         string userId, CancellationToken cancellationToken = default)
     {
-        // Cache the status for 30 s. Explicit invalidation occurs on plan change / cancellation.
-        if (_cache.TryGetValue(StatusCacheKey(userId), out UserSubscriptionStatusDto? cached) && cached is not null)
+        // Cached for a short while, never past the end of the paid period. Explicit invalidation occurs on plan change / cancellation.
+        if (_cache.TryGetValue(SubscriptionCacheKeys.Status(userId), out UserSubscriptionStatusDto? cached) && cached is not null)
             return cached;
 
         // BIZ-1: IsActive alone isn't enough — a subscription past its ExpiresAt hasn't been
         // swept yet (SubscriptionExpirySweeper runs periodically, not instantly) and must not
         // grant paid access in the meantime.
-        var now = DateTime.UtcNow;
+        var now = UtcNow;
         var activeSub = await _db.UserSubscriptions
             .AsNoTracking()
             .Include(us => us.SubscriptionPlan)
-            .Where(us => us.UserId == userId && us.IsActive && (us.ExpiresAt == null || us.ExpiresAt > now))
+            .CurrentlyActive(now)
+            .Where(us => us.UserId == userId)
             .FirstOrDefaultAsync(cancellationToken);
 
         UserSubscriptionStatusDto status;
@@ -103,7 +113,7 @@ public partial class SubscriptionService : ISubscriptionService
             status = new UserSubscriptionStatusDto(
                 SubscriptionTier.Free,
                 "Free",
-                DateTime.UtcNow,
+                now,
                 null,
                 true,
                 GetDefaultFreeFeatures()
@@ -117,66 +127,61 @@ public partial class SubscriptionService : ISubscriptionService
                 activeSub.StartedAt,
                 activeSub.ExpiresAt,
                 activeSub.IsActive,
-                DeserializeFeatures(activeSub.SubscriptionPlan.FeaturesJson, activeSub.SubscriptionPlanId, activeSub.SubscriptionPlan.Name)
+                DeserializeFeatures(activeSub.SubscriptionPlan.FeaturesJson, activeSub.SubscriptionPlanId, activeSub.SubscriptionPlan.Name),
+                activeSub.CancelledAt
             );
         }
 
-        _cache.Set(StatusCacheKey(userId), status, TimeSpan.FromSeconds(30));
+        var cacheTime = activeSub?.ExpiresAt - now is { } remaining && remaining < StatusCacheTime ? remaining : StatusCacheTime;
+        _cache.Set(SubscriptionCacheKeys.Status(userId), status, cacheTime);
         return status;
     }
 
     public async Task<SubscriptionTier> GetUserTierAsync(
         string userId, CancellationToken cancellationToken = default)
     {
-        var now = DateTime.UtcNow;
         var tier = await _db.UserSubscriptions
             .AsNoTracking()
-            .Include(us => us.SubscriptionPlan)
-            .Where(us => us.UserId == userId && us.IsActive && (us.ExpiresAt == null || us.ExpiresAt > now))
+            .CurrentlyActive(UtcNow)
+            .Where(us => us.UserId == userId)
             .Select(us => (SubscriptionTier?)us.SubscriptionPlan.Tier)
             .FirstOrDefaultAsync(cancellationToken);
 
         return tier ?? SubscriptionTier.Free;
     }
 
-    public async Task<CheckoutSessionDto> CreateCheckoutSessionAsync(
+    public async Task<ServiceResult<CheckoutSessionDto>> CreateCheckoutSessionAsync(
         string userId, Guid planId, CancellationToken cancellationToken = default)
     {
         var plan = await _db.SubscriptionPlans
             .FirstOrDefaultAsync(sp => sp.Id == planId && sp.IsActive, cancellationToken);
 
         if (plan is null)
-        {
-            return new CheckoutSessionDto(
-                string.Empty,
-                null,
-                "error: plan not found"
-            );
-        }
+            return ServiceResult<CheckoutSessionDto>.BadRequest(error: ErrorMessagesRes.PlanNotAvailable);
 
-        var mockSessionId = $"cs_test_{Guid.NewGuid():N}";
+        // The way back to Free is cancelling, which keeps the period already paid for (BIZ-2).
+        if (plan.Tier == SubscriptionTier.Free)
+            return ServiceResult<CheckoutSessionDto>.BadRequest(error: ErrorMessagesRes.FreePlanNeedsNoCheckout);
 
         // NOTE
         // No real payment provider is integrated.
-        // With MockEnabled off (production default) checkout cannot proceed and returns
-        // "pending_payment". With MockEnabled on (Development) the code below assigns the plan
+        // With MockEnabled off (production default) checkout cannot proceed and returns 503. With MockEnabled on (Development) the code below assigns the plan
         // immediately without any charge. Replace with real Stripe Checkout + webhook for production.
         if (!_mockPaymentEnabled)
         {
             LogCheckoutNotAvailable(_logger, userId, plan.Name);
 
-            return new CheckoutSessionDto(
-                mockSessionId,
-                null,
-                "pending_payment"
-            );
+            return new ServiceResult<CheckoutSessionDto>(null, 503, ErrorMessagesRes.PaymentNotAvailable);
         }
+
+        var now = UtcNow;
+        var mockSessionId = $"cs_test_{Guid.NewGuid():N}";
 
         // Fetch the current active plan (not just tier) so we can detect same-tier switches (e.g. monthly→yearly).
         var currentPlan = await _db.UserSubscriptions
             .AsNoTracking()
-            .Include(us => us.SubscriptionPlan)
-            .Where(us => us.UserId == userId && us.IsActive)
+            .CurrentlyActive(now)
+            .Where(us => us.UserId == userId)
             .Select(us => us.SubscriptionPlan)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -190,8 +195,6 @@ public partial class SubscriptionService : ISubscriptionService
                         ? BillingTransactionType.Renewal
                         : BillingTransactionType.PlanSwitch;
 
-        LogMockCheckoutCreated(_logger, mockSessionId, userId, plan.Name);
-
         await AssignPlanAsync(userId, planId, cancellationToken);
 
         _db.BillingTransactions.Add(new BillingTransaction
@@ -200,34 +203,67 @@ public partial class SubscriptionService : ISubscriptionService
             UserId = userId,
             SubscriptionPlanId = planId,
             Amount = plan.Price,
-            Currency = "EUR",
+            Currency = BillingTransaction.DefaultCurrency,
             Type = transactionType,
             // BIZ-4: prefixed so a mock (unpaid) grant is never mistaken for a real charge in reporting.
             Description = $"[MOCK] {transactionType} to {plan.Name}",
             StripeSessionId = mockSessionId,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = now
         });
-        await _db.SaveChangesAsync(cancellationToken);
-        _cache.Remove(StatusCacheKey(userId));
+        if (!await SaveSubscriptionAsync(userId, cancellationToken))
+            return ServiceResult<CheckoutSessionDto>.Conflict(error: ErrorMessagesRes.SubscriptionJustChanged);
 
-        await _notifications.DispatchAsync(
-            userId,
-            NotificationType.SubscriptionActivated,
-            "SubscriptionActivated",
-            [plan.Name],
-            "/billing",
-            cancellationToken);
+        LogMockCheckoutCreated(_logger, mockSessionId, userId, plan.Name);
+        await NotifyPlanActivatedAsync(userId, plan.Name);
 
-        return new CheckoutSessionDto(
+        return ServiceResult<CheckoutSessionDto>.Ok(new CheckoutSessionDto(
             mockSessionId,
             $"/subscription/success?session_id={mockSessionId}",
-            "complete"
-        );
+            "complete"));
     }
 
-    public async Task AssignPlanAsync(
+    /// <summary>
+    /// Saves the staged change and drops the cached status. False when another request changed the member's
+    /// subscription at the same moment (only one can be active, a unique index sees to it).
+    /// </summary>
+    private async Task<bool> SaveSubscriptionAsync(string userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException ex)
+        {
+            LogSubscriptionSaveConflict(_logger, ex, userId);
+            return false;
+        }
+        finally
+        {
+            _cache.Remove(SubscriptionCacheKeys.Status(userId));
+        }
+    }
+
+    // The plan is already saved: a failed notification, or a caller who has gone away, must not turn it into an error.
+    private async Task NotifyPlanActivatedAsync(string userId, string planName)
+    {
+        try
+        {
+            await _notifications.DispatchAsync(
+                userId, NotificationType.SubscriptionActivated, "SubscriptionActivated", [planName], "/billing", CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            LogActivationNotifyFailed(_logger, ex, userId);
+        }
+    }
+
+    /// <summary>Stages the plan as the member's only active subscription; the caller saves.</summary>
+    internal async Task AssignPlanAsync(
         string userId, Guid planId, CancellationToken cancellationToken = default)
     {
+        var now = UtcNow;
+
         // Deactivate any existing active subscription
         var existingActive = await _db.UserSubscriptions
             .Where(us => us.UserId == userId && us.IsActive)
@@ -236,28 +272,23 @@ public partial class SubscriptionService : ISubscriptionService
         foreach (var sub in existingActive)
         {
             sub.IsActive = false;
-            sub.CancelledAt = DateTime.UtcNow;
+            sub.CancelledAt ??= now; // the member's own cancellation date stays
         }
 
         var plan = await _db.SubscriptionPlans
             .FirstOrDefaultAsync(sp => sp.Id == planId, cancellationToken)
             ?? throw new InvalidOperationException($"Plan {planId} not found");
 
-        var expiresAt = plan.BillingPeriod switch
-        {
-            BillingPeriod.Monthly => DateTime.UtcNow.AddMonths(1),
-            BillingPeriod.Quarterly => DateTime.UtcNow.AddMonths(3),
-            BillingPeriod.Yearly => DateTime.UtcNow.AddYears(1),
-            BillingPeriod.Lifetime => (DateTime?)null,
-            _ => DateTime.UtcNow.AddMonths(1)
-        };
+        // Renewing the same plan early adds a period to the running one instead of throwing its rest away (BIZ-8).
+        var running = existingActive.FirstOrDefault(sub => sub.SubscriptionPlanId == planId && sub.ExpiresAt > now);
+        var expiresAt = PeriodEnd(running?.ExpiresAt ?? now, plan.BillingPeriod);
 
         var newSub = new UserSubscription
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             SubscriptionPlanId = planId,
-            StartedAt = DateTime.UtcNow,
+            StartedAt = now,
             ExpiresAt = expiresAt,
             IsActive = true
         };
@@ -271,6 +302,14 @@ public partial class SubscriptionService : ISubscriptionService
 
         LogPlanAssignmentStaged(_logger, plan.Name, plan.Tier, userId);
     }
+
+    private static DateTime? PeriodEnd(DateTime start, BillingPeriod period) => period switch
+    {
+        BillingPeriod.Quarterly => start.AddMonths(3),
+        BillingPeriod.Yearly => start.AddYears(1),
+        BillingPeriod.Lifetime => null,
+        _ => start.AddMonths(1)
+    };
 
     public async Task AssignFreePlanAsync(
         string userId, CancellationToken cancellationToken = default)
@@ -293,91 +332,90 @@ public partial class SubscriptionService : ISubscriptionService
             UserId = userId,
             SubscriptionPlanId = freePlan.Id,
             Amount = 0m,
-            Currency = "EUR",
+            Currency = BillingTransaction.DefaultCurrency,
             Type = BillingTransactionType.FreePlanAssignment,
             Description = "Free plan assigned on registration",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = UtcNow
         });
         await _db.SaveChangesAsync(cancellationToken);
-        _cache.Remove(StatusCacheKey(userId));
+        _cache.Remove(SubscriptionCacheKeys.Status(userId));
     }
 
-    public async Task<CancelSubscriptionResultDto> CancelSubscriptionAsync(
+    public async Task<ServiceResult<CancelSubscriptionResultDto>> CancelSubscriptionAsync(
         string userId, CancellationToken cancellationToken = default)
     {
+        var now = UtcNow;
         var activeSub = await _db.UserSubscriptions
             .Include(us => us.SubscriptionPlan)
-            .Where(us => us.UserId == userId && us.IsActive)
+            .CurrentlyActive(now)
+            .Where(us => us.UserId == userId)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (activeSub is null || activeSub.SubscriptionPlan.Tier == SubscriptionTier.Free)
-        {
-            return new CancelSubscriptionResultDto(false, "You are already on the Free plan.");
-        }
-
-        var previousPlanName = activeSub.SubscriptionPlan.Name;
+            return ServiceResult<CancelSubscriptionResultDto>.BadRequest(error: ErrorMessagesRes.AlreadyOnFreePlan);
 
         // BIZ-2: cancellation stops renewal, it does not forfeit the period already paid for.
         // Lifetime plans have no ExpiresAt to wait out, so they still downgrade immediately;
         // every other plan just gets stamped CancelledAt and keeps IsActive/tier intact —
         // SubscriptionExpirySweeper reverts it to Free at ExpiresAt like any natural expiry.
-        if (activeSub.ExpiresAt is null)
+        if (activeSub.ExpiresAt is not { } expiresAt)
+            return await CancelLifetimePlanAsync(activeSub, now, cancellationToken);
+
+        var tierName = TierLabels.Name(activeSub.SubscriptionPlan.Tier);
+        var lastDay = SiteClock.ToSiteTime(expiresAt).ToString("d", CultureInfo.CurrentCulture);
+        if (activeSub.CancelledAt is not null)
         {
-            activeSub.IsActive = false;
-            activeSub.CancelledAt = DateTime.UtcNow;
-
-            var freePlan = await _db.SubscriptionPlans
-                .FirstOrDefaultAsync(sp => sp.Tier == SubscriptionTier.Free && sp.IsActive, cancellationToken);
-
-            if (freePlan is null)
-            {
-                return new CancelSubscriptionResultDto(false, "Free plan not available. Please contact support.");
-            }
-
-            var newSub = new UserSubscription
-            {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                SubscriptionPlanId = freePlan.Id,
-                StartedAt = DateTime.UtcNow,
-                ExpiresAt = null,
-                IsActive = true
-            };
-
-            _db.UserSubscriptions.Add(newSub);
-
-            // Record the downgrade transaction
-            _db.BillingTransactions.Add(new BillingTransaction
-            {
-                Id = Guid.NewGuid(),
-                UserId = userId,
-                SubscriptionPlanId = freePlan.Id,
-                Amount = 0m,
-                Currency = "EUR",
-                Type = BillingTransactionType.Downgrade,
-                Description = $"Cancelled {previousPlanName} — downgraded to Free",
-                CreatedAt = DateTime.UtcNow
-            });
-
-            await _db.SaveChangesAsync(cancellationToken);
-
-            _cache.Remove(StatusCacheKey(userId));
-
-            LogLifetimePlanCancelled(_logger, userId, previousPlanName);
-
-            return new CancelSubscriptionResultDto(true, $"Your {previousPlanName} plan has been cancelled. You are now on the Free plan.");
+            return ServiceResult<CancelSubscriptionResultDto>.Conflict(
+                error: ResourceFormat.Fill(ErrorMessagesRes.SubscriptionAlreadyCancelled, tierName, lastDay));
         }
 
-        activeSub.CancelledAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(cancellationToken);
+        activeSub.CancelledAt = now;
+        if (!await SaveSubscriptionAsync(userId, cancellationToken))
+            return ServiceResult<CancelSubscriptionResultDto>.Conflict(error: ErrorMessagesRes.SubscriptionJustChanged);
 
-        _cache.Remove(StatusCacheKey(userId));
+        LogPlanCancelled(_logger, userId, activeSub.SubscriptionPlan.Name, expiresAt);
 
-        LogPlanCancelled(_logger, userId, previousPlanName, activeSub.ExpiresAt);
+        return Cancelled(ResourceFormat.Fill(BillingRes.CancelledAccessUntil, tierName, lastDay));
+    }
 
-        return new CancelSubscriptionResultDto(
-            true,
-            $"Your {previousPlanName} plan has been cancelled. You'll keep access until {activeSub.ExpiresAt:dd MMM yyyy}.");
+    private static ServiceResult<CancelSubscriptionResultDto> Cancelled(string message) =>
+        ServiceResult<CancelSubscriptionResultDto>.Ok(new CancelSubscriptionResultDto(true, message));
+
+    private async Task<ServiceResult<CancelSubscriptionResultDto>> CancelLifetimePlanAsync(
+        UserSubscription activeSub, DateTime now, CancellationToken cancellationToken)
+    {
+        var userId = activeSub.UserId;
+        var freePlan = await _db.SubscriptionPlans
+            .FirstOrDefaultAsync(sp => sp.Tier == SubscriptionTier.Free && sp.IsActive, cancellationToken);
+
+        if (freePlan is null)
+        {
+            LogFreePlanMissing(_logger, userId);
+            return new ServiceResult<CancelSubscriptionResultDto>(null, 503, ErrorMessagesRes.FailedToCancel);
+        }
+
+        activeSub.CancelledAt = now;
+        await AssignPlanAsync(userId, freePlan.Id, cancellationToken);
+
+        var previousPlanName = activeSub.SubscriptionPlan.Name;
+        _db.BillingTransactions.Add(new BillingTransaction
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            SubscriptionPlanId = freePlan.Id,
+            Amount = 0m,
+            Currency = BillingTransaction.DefaultCurrency,
+            Type = BillingTransactionType.Downgrade,
+            Description = $"Cancelled {previousPlanName} — downgraded to Free",
+            CreatedAt = now
+        });
+
+        if (!await SaveSubscriptionAsync(userId, cancellationToken))
+            return ServiceResult<CancelSubscriptionResultDto>.Conflict(error: ErrorMessagesRes.SubscriptionJustChanged);
+
+        LogLifetimePlanCancelled(_logger, userId, previousPlanName);
+
+        return Cancelled(ResourceFormat.Fill(BillingRes.CancelledNowFree, TierLabels.Name(activeSub.SubscriptionPlan.Tier)));
     }
 
     public async Task<BillingOverviewDto> GetBillingOverviewAsync(
@@ -450,6 +488,12 @@ public partial class SubscriptionService : ISubscriptionService
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Mock checkout session created: {SessionId} for user {UserId}, plan {PlanName}")]
     private static partial void LogMockCheckoutCreated(ILogger logger, string sessionId, string userId, string planName);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The subscription of user {UserId} changed at the same moment elsewhere; this change was not saved.")]
+    private static partial void LogSubscriptionSaveConflict(ILogger logger, Exception exception, string userId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The plan of user {UserId} is active, but the notification about it failed.")]
+    private static partial void LogActivationNotifyFailed(ILogger logger, Exception exception, string userId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Staged plan assignment {PlanName} (Tier: {Tier}) for user {UserId}")]
     private static partial void LogPlanAssignmentStaged(ILogger logger, string planName, SubscriptionTier tier, string userId);

@@ -9,7 +9,7 @@ namespace FitEdu.Web.Extensions;
 /// <summary>
 /// Refuses an action with 403 while an admin is logged in as the member (the session carries
 /// <see cref="UserClaimsBuilder.ImpersonatedByClaim"/>). For actions only the member may take: reading out
-/// all their personal data, changing their password or erasing their account.
+/// all their personal data, changing their password, erasing their account, or buying and cancelling a plan.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
 public sealed class NotWhileImpersonatingAttribute : Attribute, IAuthorizationFilter
