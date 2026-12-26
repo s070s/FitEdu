@@ -299,7 +299,7 @@ public partial class LessonViewer
                 var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
                 var videoId = query["v"];
                 if (!string.IsNullOrEmpty(videoId))
-                    return $"https://www.youtube.com/embed/{videoId}";
+                    return $"https://www.youtube-nocookie.com/embed/{videoId}";
             }
         }
 
@@ -310,7 +310,7 @@ public partial class LessonViewer
             {
                 var videoId = uri.AbsolutePath.TrimStart('/');
                 if (!string.IsNullOrEmpty(videoId))
-                    return $"https://www.youtube.com/embed/{videoId}";
+                    return $"https://www.youtube-nocookie.com/embed/{videoId}";
             }
         }
 
@@ -320,7 +320,7 @@ public partial class LessonViewer
             var idx = url.IndexOf("/shorts/", StringComparison.OrdinalIgnoreCase);
             var videoId = url[(idx + 8)..].Split('?')[0].Split('/')[0];
             if (!string.IsNullOrEmpty(videoId))
-                return $"https://www.youtube.com/embed/{videoId}";
+                return $"https://www.youtube-nocookie.com/embed/{videoId}";
         }
 
         return url;

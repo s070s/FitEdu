@@ -485,6 +485,20 @@ public class ProfilePageTests : BunitContext
     }
 
     [Fact]
+    public void BackFromAPasswordChange_SlowProfile_StillShowsTheSuccessMessage()
+    {
+        var profile = new TaskCompletionSource<ProfileDto?>();
+        _profileConsumer.GetProfileAsync().Returns(profile.Task);
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/profile?passwordChanged=true");
+        var page = Render<Profile>();
+
+        profile.SetResult(AliceProfile);
+
+        page.WaitForAssertion(() => page.Find(".alert-success").TextContent.ShouldContain(ProfileRes.PasswordChangedSuccess));
+        page.WaitForAssertion(() => Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/profile"));
+    }
+
+    [Fact]
     public void ChangePassword_Refused_ShowsTheReasonInsideThePasswordForm()
     {
         _profileConsumer.ChangePasswordAsync(Arg.Any<ChangePasswordRequest>()).Returns(

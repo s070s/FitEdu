@@ -202,7 +202,7 @@ public class LessonViewerTests : BunitContext
         var cut = Render<LessonViewer>(p => p.Add(c => c.LessonId, _lessonId));
 
         var iframe = cut.Find(".video-container iframe");
-        iframe.GetAttribute("src").ShouldBe("https://www.youtube.com/embed/abc123XYZ");
+        iframe.GetAttribute("src").ShouldBe("https://www.youtube-nocookie.com/embed/abc123XYZ");
     }
 
     [Fact]

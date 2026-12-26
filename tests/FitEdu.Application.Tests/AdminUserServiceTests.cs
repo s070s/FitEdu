@@ -190,7 +190,7 @@ public class AdminUserServiceTests
     public async Task DeleteUser_RemovesTheNotificationsThatCarryTheirNameFromOtherInboxes()
     {
         await using var db = DbContextFactory.CreateSqlite();
-        db.Users.AddRange(NewUser("member"), NewUser("friend"), NewUser("other"));
+        db.Users.AddRange(NewUser("member"), NewUser("friend"), NewUser("other"), NewUser("former"));
         db.ChatConversations.AddRange(
             new ChatConversation { Id = Guid.NewGuid(), CreatorId = "member", ParticipantId = "friend" },
             new ChatConversation { Id = Guid.NewGuid(), CreatorId = "other", ParticipantId = "friend" });
@@ -204,6 +204,10 @@ public class AdminUserServiceTests
             BodyArgsJson = System.Text.Json.JsonSerializer.Serialize(args)
         };
         var fromOther = MessageFrom("Someone Else", "other");
+        // The chat with this one was deleted before the account; its notification stayed.
+        var fromADeletedChat = MessageFrom("Test User", "member");
+        fromADeletedChat.UserId = "former";
+        db.Notifications.Add(fromADeletedChat);
         db.Notifications.AddRange(MessageFrom("An Earlier Name", "member"), MessageFrom($"{member.FirstName} {member.LastName}"), fromOther);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();

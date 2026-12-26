@@ -46,6 +46,7 @@ public partial class Profile
 
     private ProfileDto? profile;
     private bool _isImpersonating;
+    private bool _addressNeedsCleaning;
     private string firstName = string.Empty;
     private string lastName = string.Empty;
     private DateOnly? dateOfBirth;
@@ -104,16 +105,20 @@ public partial class Profile
     {
         var state = await AuthStateProvider.GetAuthenticationStateAsync();
         _isImpersonating = state.User.FindFirst(UserClaimsBuilder.ImpersonatedByClaim) is not null;
+        var passwordChanged = PasswordChanged; // read before the page loads: the address is cleaned up below
         await LoadPageAsync();
-        if (PasswordChanged && profile is not null)
+        if (passwordChanged && profile is not null)
             ShowSuccess(ProfileRes.PasswordChangedSuccess, MessagePlace.Page);
+        _addressNeedsCleaning = passwordChanged;
     }
 
     /// <summary>Drops "passwordChanged" from the address once the message shows, so a reload does not show it again.</summary>
     protected override void OnAfterRender(bool firstRender)
     {
-        if (firstRender && PasswordChanged)
-            Navigation.NavigateTo(ProfilePath, replace: true);
+        if (!_addressNeedsCleaning)
+            return;
+        _addressNeedsCleaning = false;
+        Navigation.NavigateTo(ProfilePath, replace: true);
     }
 
     private async Task LoadPageAsync()

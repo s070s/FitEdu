@@ -282,8 +282,9 @@ public partial class AdminUserService(
         var chatPartnerIds = conversations.Select(c => c.CreatorId == userId ? c.ParticipantId : c.CreatorId).ToList();
         var nameOnlyArgs = JsonSerializer.Serialize(new[] { $"{user.FirstName} {user.LastName}".Trim() });
         var chatNotifications = await context.Notifications
-            .Where(n => chatPartnerIds.Contains(n.UserId) && n.Type == NotificationType.ChatMessage && n.BodyArgsJson != null
-                && (n.BodyArgsJson.Contains(userId) || n.BodyArgsJson == nameOnlyArgs)) // rows from before the id was stored
+            .Where(n => n.Type == NotificationType.ChatMessage && n.BodyArgsJson != null
+                && (n.BodyArgsJson.Contains(userId) // whoever has it: the conversation itself may be deleted already
+                    || (chatPartnerIds.Contains(n.UserId) && n.BodyArgsJson == nameOnlyArgs))) // rows from before the id was stored
             .ToListAsync(cancellationToken);
 
         context.Notifications.RemoveRange(chatNotifications);
