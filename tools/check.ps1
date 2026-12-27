@@ -40,8 +40,8 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $solution = 'FitEdu.sln'
 $localDbServer = '(localdb)\MSSQLLocalDB'
-# The SDK the committed packages.lock.json files match (it bundles ASP.NET Core 10.0.15).
-$PinnedSdkVersion = '10.0.404'
+# The SDK the committed packages.lock.json files match (it bundles ASP.NET Core 10.0.16).
+$PinnedSdkVersion = '10.0.405'
 # Dummy, non-secret values so the integration host (WebApplicationFactory<Program>) can boot.
 $dummySettings = [ordered]@{
     'Jwt__Key'            = 'local-test-signing-key-not-a-secret-min-32-bytes!!'
