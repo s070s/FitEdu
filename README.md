@@ -2,6 +2,8 @@
 
 A mobile-first, bilingual (English/Greek) fitness-courses app. Members follow training programmes whose workouts are built from a public-domain library of 873 exercises with start and end photos, track their workouts, streak and progress, and earn a certificate when they finish a course. Around that sit learning paths, self-assessments, course reviews, scheduled live classes, real-time chat, video calls, in-app notifications, subscriptions, a blog, testimonials, site search, and a local AI coach. Every page is laid out for a phone first (with a bottom tab bar below 768 px) and widens to a desktop layout.
 
+**Status (December 2026):** version 0.9.0, in active development. Two things to know before you try it: no payment provider is connected, so a paid plan can be taken only through the mock checkout in Development (see [Subscriptions and plans](#subscriptions-and-plans)), and there is no hosted demo yet, so run it locally with the [Quickstart](#quickstart) or put your own on Azure with [`tools/azure-demo/`](tools/azure-demo/README.md).
+
 ## Screenshots
 
 <p>
@@ -112,8 +114,9 @@ FitEdu.sln
 │   ├── FitEdu.Infrastructure/  EF Core DbContext, migrations, service implementations
 │   ├── FitEdu.Web/             Blazor SSR + API controllers — the only deployable project
 │   └── FitEdu.Shared/          Localization resources (.resx EN/EL + Designer classes), JSON seed data
-├── docs/                                Runbook, deployment notes, asset manifest and licences, open audit backlog, EN/EL language glossary
+├── docs/                                Runbook, deployment notes, adding-a-field checklist, asset manifest and licences, screenshots, EN/EL language glossary
 ├── tests/                               Unit, integration, e2e (Playwright), and shared test-support projects
+├── tools/check.ps1                      Every local check in one script (restore, build, style, tests; -Migrations adds LocalDB)
 ├── tools/azure-demo/                    PowerShell script that puts a free public demo on Azure (see its README)
 ├── tools/assets/                        Node scripts that convert and render the shipped images (see its README)
 ├── tools/responsive-check/              Node sweep that checks every page at phone and desktop size (see its README)
@@ -132,7 +135,7 @@ Run the full suite locally:
 dotnet test FitEdu.sln
 ```
 
-The test projects mirror the application layers under `tests/`: `Domain.Tests`, `Application.Tests`, `Infrastructure.Tests`, and `Web.Tests`, plus `FitEdu.TestSupport` for shared fixtures. On 2026-10-13 the suite ran 1,694 tests, all passing: Domain 190, Application 482, Infrastructure 250 and Web 772 (the Web project includes the bUnit component tests, the asset-licence guard and the integration tests; Infrastructure includes the seed-content guards). The suite uses free/permissive test dependencies only: xUnit, Shouldly, NSubstitute, EF Core InMemory/SQLite, and `Microsoft.AspNetCore.Mvc.Testing`.
+The test projects mirror the application layers under `tests/`: `Domain.Tests`, `Application.Tests`, `Infrastructure.Tests`, and `Web.Tests`, plus `FitEdu.TestSupport` for shared fixtures. On 2026-11-15 the suite ran 2,093 tests: Domain 208, Application 563, Infrastructure 274 and Web 1,048 (the Web project includes the bUnit component tests, the asset-licence guard and the integration tests; Infrastructure includes the seed-content guards). The suite uses free/permissive test dependencies only: xUnit, Shouldly, NSubstitute, EF Core InMemory/SQLite, and `Microsoft.AspNetCore.Mvc.Testing`.
 
 Web integration tests boot the real ASP.NET Core pipeline through `WebApplicationFactory<Program>`. The test host supplies dummy JWT/admin settings, runs in Development, swaps SQL Server for InMemory, and uses SQLite only for provider behaviors InMemory cannot execute, such as `EF.Functions.Like` or `ExecuteUpdateAsync`.
 
@@ -140,7 +143,7 @@ There is no GitHub Actions; every check runs locally with `pwsh tools/check.ps1`
 
 ### End-to-end tests (local)
 
-A Playwright smoke suite under [`tests/e2e/`](tests/e2e/README.md) covers the browser-only behaviors the .NET suite can't reach: login through the real auth redirect chain, a consumer-backed page actually rendering data (the silent-blank-render failure mode), the Greek culture switch, the key public pages fitting phone and desktop screens with working images, and a two-user video call connecting with fake media (22 tests in four spec files: 16 of them are the eight public pages on a phone and a desktop screen). It runs locally on demand (needs Node.js and the seeded Development database — it is not part of `tools/check.ps1`):
+A Playwright smoke suite under [`tests/e2e/`](tests/e2e/README.md) covers the browser-only behaviors the .NET suite can't reach: login through the real auth redirect chain, a consumer-backed page actually rendering data (the silent-blank-render failure mode), the Greek culture switch, the key public pages fitting phone and desktop screens with working images, the admin blog editor loading the vendored Quill (and falling back to a plain text box without it), and a two-user video call connecting with fake media (24 tests in five spec files: 16 of them are the eight public pages on a phone and a desktop screen). It runs locally on demand (needs Node.js and the seeded Development database — it is not part of `tools/check.ps1`):
 
 ```bash
 cd tests/e2e
@@ -151,7 +154,7 @@ npx playwright test
 
 ### Responsive sweep (local)
 
-[`tools/responsive-check/`](tools/responsive-check/README.md) opens every page of a running app as a guest, a student and an admin, at 375×812 and 1280×800, in English and Greek, and reports sideways scrolling, broken images, console errors and failed requests, visible error messages, the phone tab bar, small tap targets, raw resource keys and English-looking text on Greek pages. When the student is enrolled nowhere it first enrols them in a free programme, so the lesson page itself is checked. It needs no `npm install` (it borrows an existing `playwright-core`, named by the required `PLAYWRIGHT_CORE` variable, and the installed Chrome). With the app running, pass the seeded passwords in `FITEDU_STUDENT_PASSWORD` and `FITEDU_ADMIN_PASSWORD` and run `node tools/responsive-check/check-pages.mjs http://127.0.0.1:5090 <output-folder>` (keep the folder outside the repo); it writes `report.md`, `report.json` and two screenshots per visit, and exits non-zero on any defect. The 2026-10-13 sweep visited 65 role and page pairs at both sizes in both languages (260 visits) with no defects.
+[`tools/responsive-check/`](tools/responsive-check/README.md) opens every page of a running app as a guest, a student and an admin, at 375×812 and 1280×800, in English and Greek, and reports sideways scrolling, broken images, console errors and failed requests, visible error messages, the phone tab bar, small tap targets, raw resource keys and English-looking text on Greek pages. When the student is enrolled nowhere it first enrols them in a free programme, so the lesson page itself is checked. It needs no `npm install` (it borrows an existing `playwright-core`, named by the required `PLAYWRIGHT_CORE` variable, and the installed Chrome). With the app running, pass the seeded passwords in `FITEDU_STUDENT_PASSWORD` and `FITEDU_ADMIN_PASSWORD` and run `node tools/responsive-check/check-pages.mjs http://127.0.0.1:5090 <output-folder>` (keep the folder outside the repo); it writes `report.md`, `report.json` and two screenshots per visit, and exits non-zero on any defect. The 2026-10-13 sweep visited 65 role and page pairs at both sizes in both languages (260 visits) with no defects; `/admin/audit` was added to the list since, so a sweep now covers 66 pairs.
 
 ### Monitoring & diagnostics
 
@@ -264,10 +267,11 @@ The public exercise library (published exercises only). Photos are served from `
 
 | Method | Route | Description | Auth |
 |--------|-------|-------------|------|
-| `GET` | `api/assessments` | List published assessments (paged; optional `?categoryId=` and `?search=` filters — see [Content Categories](#content-categories)) | Yes |
-| `GET` | `api/assessments/{id}` | Assessment detail | Yes |
+| `GET` | `api/assessments` | List published assessments (paged; `403` on a plan without assessments, see [Self-assessments](#self-assessments); optional `?categoryId=` and `?search=` filters — see [Content Categories](#content-categories)) | Yes |
+| `GET` | `api/assessments/{id}` | Assessment detail; `403` on a plan without assessments or below the one this assessment asks for | Yes |
 | `POST` | `api/assessments/{id}/submit` | Submit answers (`AnswersJson` max 50 000 chars; a multi-select answer is a JSON array of the ticked options, since options may contain commas); `403` without the consent for self-assessment answers, and while an admin is logged in as the member | Yes |
-| `GET` | `api/assessments/mine` | Current user's submissions | Yes |
+| `GET` | `api/assessments/mine` | Current user's submissions, each answer under its question label (paged, sortable; `?lang=en`) | Yes |
+| `GET` | `api/assessments/mine/completed` | Ids of the assessments the current user has submitted at least once (the completed marks in the list) | Yes |
 
 ### Categories — `api/categories`
 
@@ -318,9 +322,9 @@ Upcoming live sessions an admin schedules and users register for (see [Scheduled
 |--------|-------|-------------|------|
 | `GET` | `api/subscriptions/plans` | List plans, with the description in the chosen language (`?lang=en`) | No |
 | `GET` | `api/subscriptions/status` | Current user's subscription status | Yes |
-| `POST` | `api/subscriptions/checkout` | Start checkout | Yes |
-| `POST` | `api/subscriptions/webhook` | Payment webhook | No |
-| `POST` | `api/subscriptions/cancel` | Cancel subscription | Yes |
+| `POST` | `api/subscriptions/checkout` | Take a plan: the Development mock assigns it at once without a charge; everywhere else `503`, because no payment provider is connected | Yes |
+| `POST` | `api/subscriptions/webhook` | Stripe webhook: checks the signature and the age of the event and acknowledges it; events are not processed yet | No (signed) |
+| `POST` | `api/subscriptions/cancel` | Cancel the plan; it stays active until the end of the paid period (`409` when already cancelled) | Yes |
 | `GET` | `api/subscriptions/billing` | Billing history | Yes |
 
 ### Chat — `api/chat` + SignalR `/hubs/chat`
@@ -571,8 +575,8 @@ All secrets are loaded from `.env` at startup (see `.env.template`). The `.env` 
 | `Jwt:RefreshTokenExpirationDays` | `appsettings.json` | Default `7`. |
 | `AdminUser__Password` | `.env` | Admin seed account password. |
 | `SeedData__StudentPassword` | `.env` | Seed student password. Required whenever sample content is seeded (`SeedData:Enabled = true`, plus `SeedData:AllowOutsideDevelopment = true` outside Development). |
-| `Payment:MockEnabled` | `appsettings.Development.json` | `true` in dev — skips real Stripe; uses mock checkout. |
-| `Payment__WebhookSecret` | `.env` | Stripe HMAC signing secret. Leave unset in dev. |
+| `Payment:MockEnabled` | `appsettings.Development.json` | `true` in dev: checkout assigns the plan without a charge. Ignored outside Development, where checkout answers `503` (no payment provider is connected). |
+| `Payment__WebhookSecret` | `.env` | Stripe HMAC signing secret for the webhook, which only verifies events so far. Leave unset in dev. |
 | `AllowedHosts` | `.env` or env var | Default `localhost;127.0.0.1`. **Set to your production domain** (e.g. `fitedu.com;www.fitedu.com`) before deploying. |
 | `SelfBaseUrl` | `.env` | The app's own real bound base address (used for its self-calling loopback API consumers). Defaults to `https://localhost:7090` in Development only — **startup throws** outside Development if unset or still pointing at localhost. |
 | `SelfCall__Secret` | `.env` (optional) | The secret the app's own HttpClients send in `X-FitEdu-Self-Call` so the rate limiters do not count its own calls against an outside address (outside Development it calls itself at `SelfBaseUrl`). Unset: a random secret is made at every start, which is right for one instance. Set it (≥ 32 characters, the same on every instance) only when several instances call each other through a load balancer. Never logged; startup throws when it is set shorter than 32 characters. |
@@ -647,6 +651,15 @@ Admins classify **courses and assessments** with a shared pool of categories, an
 - **Browsing:** the public Courses and Assessments pages show a category chip on each card plus a filter bar of chips (with per-category counts) and a debounced search box. Both filters are applied server-side via the `?categoryId=` and `?search=` query params before pagination, so page totals stay correct.
 - **Deleting a category** soft-deletes it and nulls the reference on any course/assessment that used it — that content becomes "uncategorized" and stays visible, never hidden.
 
+## Self-assessments
+
+Questionnaires (readiness, mobility, nutrition and so on) that a member fills in for themselves. They are descriptive: nothing is scored.
+
+- **Who can take them:** members whose plan includes assessments (Plus and Pro). An admin can also set a required plan per assessment; the card shows it, and a lower plan is refused when opening or submitting it.
+- **Consent first:** the answers can be health data, so a separate consent is asked before the first one, and the API stores nothing without it. Withdrawing it on the Profile page deletes every stored answer.
+- **Answers:** checked against the questions on submit, encrypted at rest and deleted after 12 months (see [History retention](#history-retention)). Each submission keeps a copy of the questions it answered, so a later admin edit does not change the history.
+- **Reading them:** the member's history (`/assessments/mine`) and the admin submissions page show each answer under its question, in the page language.
+
 ## Learning Paths
 
 Curated, ordered sequences of courses that guide a student from one topic to the next.
@@ -714,6 +727,19 @@ Every admin action on a member account is recorded in the `AdminAuditEntries` ta
 - **Retention:** the two user ids are plain columns, not foreign keys, so a row outlives the member and the admin it names and never blocks or cascades an account deletion: once an account is deleted its rows keep only its id. The app never purges rows, and nothing in it edits or deletes one (the only endpoint is a GET).
 - **Reading it:** admins read the log on `/admin/audit` (admin menu, "Audit log"): newest first, paged, in English or Greek, with the time in the site time zone, or through `GET api/admin/audit`. Both show an account's email only while the account exists.
 
+## Subscriptions and plans
+
+| Plan | Price | Active courses | Courses it opens | Extras |
+|------|-------|----------------|------------------|--------|
+| Free | €0 | 1 | Free | The exercise library |
+| Plus | €9.99 a month | 10 | Free and Plus | Self-assessments |
+| Pro | €19.99 a month | Unlimited | All | Self-assessments, certificates, priority support |
+
+- **No real payments yet:** with `Payment:MockEnabled` in Development, checkout assigns the plan at once and marks its billing record `[MOCK]`. Everywhere else checkout answers `503`, and the Stripe webhook verifies signatures but does not process events.
+- **Changing plan:** renewing the same plan early adds a period to the running one. Switching to another plan starts a new period at once, with no credit for the rest of the old one.
+- **Cancelling:** the plan stays active until the end of its period. `SubscriptionExpirySweeper` runs every 15 minutes, moves ended subscriptions to Free, records it in the billing history and notifies the member; access already stops at the end date, before the sweep.
+- **Where the plans are set:** `SubscriptionPlanSeeder`, applied at every start (see [Quickstart](#quickstart)).
+
 ## Billing records and data retention
 
 Every checkout or plan change writes one billing record (`BillingTransactions`: the plan, the amount, the currency, the type, a short description, the payment session id and the time). The records are tax records, so they are kept for **five full years after the end of the financial year they belong to**. The financial year is the calendar year in Europe/Athens (it does not follow `Site:TimeZone`): a record of 2020 is kept through 2025 and deleted in 2026.
@@ -766,9 +792,9 @@ You can install or start Ollama **after** the app is already running — it keep
 | `Assistant__Temperature` | `appsettings.json` | `0.1` | Lower = more deterministic/grounded answers. Kept just above 0: qwen3 can repeat itself at 0. |
 | `Assistant__PresencePenalty` | `appsettings.json` | `1.5` | Discourages repeated words; stops qwen3 looping on one sentence at a low temperature. Range 0–2. |
 | `Assistant__RequestsPerMinute` | `appsettings.json` | `10` | Per-user rate limit on `POST api/assistant/chat`. |
-| `Assistant__MaxToolRounds` | `appsettings.json` | `3` | Caps tool-invocation rounds per request (loop guardrail). |
+| `Assistant__MaxToolRounds` | `.env` / `appsettings.json` (not listed there; the default is in code) | `3` | Caps tool-invocation rounds per request (loop guardrail). |
 
-**Hardware guidance:** runs CPU-only on any ~2020+ 4-core machine with 8 GB RAM — no GPU required. Expect a few seconds to the first token (streaming masks this); the 1.7B default model is comfortably faster than the previous 4B one.
+**Hardware guidance:** the default `qwen3:8b` answers quickly on a GPU with 8 GB of memory. It also runs without a GPU, but slowly; on such a machine set `Assistant__ChatModel` to `qwen3:4b` or `qwen3:1.7b` (faster, with weaker Greek). The rest of the app needs neither Ollama nor a GPU.
 
 **Live smoke test** (optional, needs Ollama running): `FITEDU_OLLAMA_LIVE=1 dotnet test --filter AssistantLiveSmoke` unloads the chat model, boots the app against local Ollama, waits for Ready (so the cold-start path is covered), and asserts streamed answers to English and Greek questions; it prints the answers for a read-through. Without the variable the test self-passes, so `tools/check.ps1` never needs Ollama.
 
@@ -803,7 +829,7 @@ You can install or start Ollama **after** the app is already running — it keep
 | Passwords | At least 8 characters (`PasswordRules.MinimumLength`, the one source for Identity and the request DTOs), a capital letter, a lowercase letter and a digit; about 220 of the most common passwords (`CommonPasswords`, a list in the code: no download, no outside service) are refused with a translated message on every path that sets a password |
 | Refresh tokens | SHA-256-hashed, single-use rotation that keeps the issued lifetime (7 days, or 30 with "remember me"); revoked token chain tracked; `RevokedAt` is a concurrency token, so two requests rotating the same token cannot both succeed |
 | XSS prevention | All rich-text inputs sanitised with Ganss.Xss (`IHtmlSanitizer`) |
-| Rate limiting | `"auth"` policy (per caller IP, an IPv6 caller as its whole /64 network, 10 requests a minute) on register / login / refresh / confirm-email / forgot-password / resend-confirmation / reset-password and the admin impersonation endpoint; the sign-in, sign-up and forgot-password pages run inside the Blazor circuit, past that limiter, so `AuthAttemptLimiter` counts their attempts per email (10 a minute), then per client address (an IPv6 client as its /64 network; 20 a minute; the address is read once when the circuit opens, and clients without a known or a loopback address share one "unknown" budget), then for everyone together (1000 a minute, a flood-only cap); `"assistant"` and `"sensitive"` policies (per-user) on the AI chat endpoint and on state-changing account actions (password change, avatar upload, checkout and plan cancellation, assessment submission, giving and withdrawing the self-assessment consent, account delete/export); `"public"` policy (per caller IP, 120 requests a minute) on the anonymous reads (exercises, landing, the course list/detail/reviews, categories, paths, blog, testimonials, search, subscription plans, certificate verification, `/sitemap.xml`); not limited on purpose: the media files (blog covers, testimonial avatars), the lesson assets and the site background image (the browser fetches them with every page), the signed payment webhook (it reads at most 256 KB, and only once a signing secret is set and the signature header is present), the health probes, and `/auth/complete`, `/auth/signout` and `/auth/exit-impersonation`. The app's own calls are exempt from `"auth"` and `"public"`, because every guest's Blazor page reaches the API through them: they are recognised by a loopback address or by the `X-FitEdu-Self-Call` secret header that the app's own HttpClients send to its own base address only (outside Development that address is the public one, so those calls arrive from an outside address); behind a reverse proxy set `ForwardedHeaders:KnownProxies` so each visitor counts as their own address |
+| Rate limiting | `"auth"` policy (per caller IP, an IPv6 caller as its whole /64 network, 10 requests a minute) on register / login / refresh / confirm-email / forgot-password / resend-confirmation / reset-password and the admin impersonation endpoint; the sign-in, sign-up and forgot-password pages run inside the Blazor circuit, past that limiter, so `AuthAttemptLimiter` counts their attempts per email (10 a minute), then per client address (an IPv6 client as its /64 network; 20 a minute; the address is read once when the circuit opens, and clients without a known or a loopback address share one "unknown" budget), then for everyone together (1000 a minute, a flood-only cap); `"assistant"` and `"sensitive"` policies (per-user) on the AI chat endpoint and on state-changing account actions (password change, avatar upload, checkout and plan cancellation, assessment submission, giving and withdrawing the self-assessment consent, account delete/export) and on the admin force-password-reset and set-password endpoints; `"public"` policy (per caller IP, 120 requests a minute) on the anonymous reads (exercises, landing, the course list/detail/reviews, categories, paths, blog, testimonials, search, subscription plans, certificate verification, `/sitemap.xml`); not limited on purpose: the media files (blog covers, testimonial avatars), the lesson assets and the site background image (the browser fetches them with every page), the signed payment webhook (it reads at most 256 KB, and only once a signing secret is set and the signature header is present), the health probes, and `/auth/complete`, `/auth/signout` and `/auth/exit-impersonation`. The app's own calls are exempt from `"auth"` and `"public"`, because every guest's Blazor page reaches the API through them: they are recognised by a loopback address or by the `X-FitEdu-Self-Call` secret header that the app's own HttpClients send to its own base address only (outside Development that address is the public one, so those calls arrive from an outside address); behind a reverse proxy set `ForwardedHeaders:KnownProxies` so each visitor counts as their own address |
 | Anonymous reads | Open without signing in: `GET api/exercises/*`, `api/landing`, `api/courses`, `api/courses/{id}`, `api/courses/{id}/reviews`, `api/categories`, `api/paths/*`, `api/blog/*`, `api/testimonials`, `api/search`, `api/subscriptions/plans` and `api/certificates/verify/{id}`. A guest gets no enrolment, progress or own review, and never lesson content; an unpublished programme shows no reviews or rating. The two that every guest page asks for, `api/landing` (one entry per language) and `api/exercises/facets`, are served from a 60-second in-memory cache, so a burst of visitors costs one set of queries a minute |
 | Admin audit log | Disable, enable, role changes, set-password, account deletion and the start of an impersonation each write one append-only `AdminAuditEntries` row in the save of the action itself (ids, action, UTC time; no passwords, tokens or free text); rows survive the member's deletion, admins read them on `/admin/audit`, and the app has no way to edit or delete one (see [Admin audit log](#admin-audit-log)) |
 | Sign-in tickets and impersonation | The page sign-in hands `/auth/complete` a signed ticket that is valid for 5 minutes: a sign-in link that was already opened cannot be opened again (replay), while a still-unopened link can be forwarded within its 5 minutes. A disabled account gets no session. Only an Admin can start an impersonation, on an enabled Student; it lasts for the browser session. `/auth/exit-impersonation` signs the admin back in only when the session's `impersonatedBy` claim matches the signed admin-backup cookie (`SameSite=Strict`, session-only) and that admin is still an enabled Admin |
