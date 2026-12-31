@@ -1,7 +1,6 @@
 bin/
 obj/
 .env
-.claude/
 .vs/
 .vscode/
 Logs/
@@ -21,3 +20,9 @@ playwright-report/
 
 # Local-only tools (not part of the app)
 tools/showcase-screenshots/
+
+# Claude Code: per-PC settings and agent worktrees (the rest of .claude/ is tracked)
+.claude/settings.local.json
+.claude/worktrees/
+# Holds the local seed accounts' sign-in values; this repo is public.
+.claude/launch.json
