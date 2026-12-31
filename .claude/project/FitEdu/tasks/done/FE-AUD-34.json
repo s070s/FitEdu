@@ -1,0 +1,344 @@
+{
+  "schema_version": "2.0",
+  "task_id": "FE-AUD-34",
+  "tracking": {
+    "project_id": "FitEdu",
+    "execution_order": 530,
+    "status": "done",
+    "owner_required": false,
+    "depends_on": [
+      "FE-OWN-NEXT"
+    ],
+    "blocked_by": [],
+    "human_intervention": {
+      "required": false,
+      "reason": null,
+      "action_required": null,
+      "resume_condition": null
+    },
+    "execution_history": {
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "last_attempt_at": null,
+      "last_error": null,
+      "resume_note": "Agent decision 2026-11-15 (FE-INV-01, owner 21:28): superseded. Its open findings were folded into FE-PIECE-03, FE-PIECE-06, FE-PIECE-11, FE-PIECE-13, FE-PIECE-16, which audit and fix them with the rest of their piece (map: FitEdu/docs/audits/PIECES.md §6)."
+    },
+    "git": {
+      "base_commit": null,
+      "completion_commit": null,
+      "branch": null
+    },
+    "timestamps": {
+      "created_at": "2026-11-05T18:27:37Z",
+      "updated_at": "2026-11-15T20:38:29Z",
+      "completed_at": "2026-11-15T20:38:29Z"
+    },
+    "done_date": "2026-11-15",
+    "done_commit": null
+  },
+  "task": {
+    "title": "Audit 34 (PERF): close open Low/Info findings",
+    "objective": "Work through the open Low/Info findings of C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/34-audit-performance.md (5 Low, 1 Info: PERF-8, PERF-9, PERF-10, PERF-11, PERF-12, PERF-13). For each Low finding read its body in the audit doc, fix it or consciously accept it, then remove it from the doc and update the counts table in C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/00-INDEX.md. Audit docs are snapshots of commit b2dd9bd; re-check each finding against current code before acting.",
+    "source": {
+      "type": "repository_issue",
+      "reference": "C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/34-audit-performance.md; findings PERF-8, PERF-9, PERF-10, PERF-11, PERF-12, PERF-13"
+    }
+  },
+  "context": {
+    "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+    "target_projects": [
+      "src/FitEdu.Domain/FitEdu.Domain.csproj",
+      "src/FitEdu.Application/FitEdu.Application.csproj",
+      "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+      "src/FitEdu.Shared/FitEdu.Shared.csproj",
+      "src/FitEdu.Web/FitEdu.Web.csproj"
+    ],
+    "target_frameworks": [
+      ".NET 10 (Blazor Server SSR + loopback Web API)"
+    ],
+    "sdk_version": "10.0.403",
+    "background": "FitEdu is a mobile-first, bilingual (EN/EL) fitness-courses app forked from ResetYourFuture and renamed 2026-10-12. It is .NET 10 Blazor Server SSR with a loopback Web API, EF Core on SQL Server (LocalDB FitEduDb locally), SignalR, QuestPDF and a local Ollama coach (qwen3:8b + bge-m3). The repo github.com/s070s/FitEdu is PUBLIC, so nothing secret or personal may be committed. Master was 3fce98e on 2026-10-30, equal to origin and clean; nothing is in progress. Only Low/Info audit findings (111) and optional polish remain.",
+    "relevant_files": [
+      {
+        "path": "C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/34-audit-performance.md",
+        "purpose": "Audit report holding the finding bodies (location, fix, effort). Remove fixed findings."
+      },
+      {
+        "path": "C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/00-INDEX.md",
+        "purpose": "Counts table to update when findings are removed."
+      }
+    ],
+    "existing_components": []
+  },
+  "requirements": {
+    "functional": [
+      {
+        "id": "FR-001",
+        "description": "PERF-8 [Low]: Opening a conversation loads messages twice (page 1, then the real last page) - fix opportunistically, or consciously accept it with a note in the audit doc."
+      },
+      {
+        "id": "FR-002",
+        "description": "PERF-9 [Low]: Published-courses listing executes the filtered query three times - fix opportunistically, or consciously accept it with a note in the audit doc."
+      },
+      {
+        "id": "FR-003",
+        "description": "PERF-10 [Low]: Assistant index pass materializes every chunk row (embeddings included) just to diff hashes - fix opportunistically, or consciously accept it with a note in the audit doc."
+      },
+      {
+        "id": "FR-004",
+        "description": "PERF-11 [Low]: Read-only queries left on the change tracker - fix opportunistically, or consciously accept it with a note in the audit doc."
+      },
+      {
+        "id": "FR-005",
+        "description": "PERF-12 [Low]: No response compression; cache headers only on shipped images - fix opportunistically, or consciously accept it with a note in the audit doc."
+      },
+      {
+        "id": "FR-006",
+        "description": "PERF-13 [Info]: Assistant retrieval and chat-render hot paths are well built at current scale - observation only; no code change unless it is a gap, otherwise leave as is."
+      }
+    ],
+    "non_functional": [],
+    "business_rules": [
+      {
+        "id": "BR-001",
+        "description": "Behaviour stays unchanged unless a finding says otherwise."
+      },
+      {
+        "id": "BR-002",
+        "description": "BIZ-3 (real payments), MAINT-2, MAINT-3 and the Critical/High Redis cluster stay accepted."
+      }
+    ]
+  },
+  "constraints": {
+    "scope": {
+      "in_scope": [
+        "Work through the open Low/Info findings of C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/34-audit-performance.md (5 Low, 1 Info: PERF-8, PERF-9, PERF-10, PERF-11, PERF-12, PERF-13). For each Low finding read its body in the audit doc, fix it or consciously accept it, then remove it from the doc and update the counts table in C:/Users/GS/Desktop/handoffs/FitEdu/docs/plans/00-INDEX.md. Audit docs are snapshots of commit b2dd9bd; re-check each finding against current code before acting."
+      ],
+      "out_of_scope": []
+    },
+    "technical": [
+      "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+      "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "Keep the build warning-free (CI builds with -warnaserror).",
+      "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; CI pins DOTNET_SDK_PIN 10.0.403 with a generated global.json rollForward disable. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+      "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+      "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+    ],
+    "dependencies": {
+      "allow_new_dependencies": false,
+      "allowed_packages": [],
+      "forbidden_packages": []
+    },
+    "file_operations": {
+      "allow_creation": true,
+      "allow_modification": true,
+      "allow_deletion": false,
+      "restricted_paths": [
+        ".env",
+        ".claude/",
+        "linkedin-media/",
+        "tools/showcase-screenshots/",
+        "src/FitEdu.Web/packages.lock.json"
+      ]
+    },
+    "repository_rules": [
+      "Preserve existing functionality and public contracts unless explicitly instructed otherwise.",
+      "Preserve all pre-existing uncommitted changes.",
+      "Do not overwrite unrelated user changes.",
+      "Follow existing architecture and coding conventions.",
+      "Avoid unrelated refactoring and modifications.",
+      "Do not weaken, remove, or modify tests merely to make validation pass."
+    ],
+    "additional": [
+      "Ask before every push (each OK covers one push); no AI attribution in commits.",
+      "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+      "Assets: CC0, public domain or own work only.",
+      "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+      "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the handoffs folder.",
+      "Reports plain and short; judgement calls as numbered yes/no questions.",
+      "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working."
+    ]
+  },
+  "implementation": {
+    "guidance": [
+      "Low/Info backlog only (111 open overall); the owner may pick only some groups.",
+      "CRLF files: use the Edit tool, never sed -i. Each resx key = .resx + .el.resx + Designer.cs. Copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "SDK pin and lock file move together; do not commit a rewritten packages.lock.json alone."
+    ],
+    "rules": [
+      "Inspect the existing implementation before modifying files.",
+      "Prefer existing abstractions, components, and dependencies.",
+      "Implement the smallest complete change satisfying all requirements.",
+      "Follow existing error-handling, asynchronous programming, and dependency-injection conventions where applicable.",
+      "Avoid speculative functionality and unsupported assumptions.",
+      "Avoid unnecessary abstractions and complexity.",
+      "Keep changes directly related to the task objective."
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005"
+      ],
+      "description": "Every Low finding of audit 34 is fixed or recorded as accepted, and removed from the doc with the 00-INDEX counts updated.",
+      "verification_method": "source_inspection"
+    },
+    {
+      "id": "AC-002",
+      "requirement_ids": [
+        "FR-001"
+      ],
+      "description": "The format gate, a warning-free build and the tests pass.",
+      "verification_method": "build"
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn",
+        "purpose": "Format/style gate",
+        "required": true
+      },
+      {
+        "command": "dotnet build FitEdu.sln",
+        "purpose": "Build must have 0 warnings",
+        "required": true
+      },
+      {
+        "command": "dotnet test FitEdu.sln",
+        "purpose": "All test projects (2026-10-18 counts: Domain 208, Application 563, Infrastructure 274, Web 1046)",
+        "required": true
+      }
+    ],
+    "checks": [
+      "Verify every functional requirement.",
+      "Verify every applicable non-functional requirement.",
+      "Verify all applicable business rules.",
+      "Verify every acceptance criterion.",
+      "Run relevant existing and newly added tests.",
+      "Verify that existing behavior has not regressed.",
+      "Inspect the final Git diff for unrelated modifications."
+    ],
+    "existing_test_failures": "Identify pre-existing failures separately from failures introduced by the implementation. Never conceal, ignore, or weaken failing tests.",
+    "unavailable_checks": "Report every required check that cannot be executed and explain why.",
+    "expected_result": "all_required_checks_pass"
+  },
+  "execution": {
+    "workflow": [
+      {
+        "step": "inspect",
+        "action": "Inspect repository structure, Git status, relevant files, project configuration, existing implementation, and tests."
+      },
+      {
+        "step": "analyze",
+        "action": "Identify requirements, business rules, dependencies, constraints, and potential edge cases."
+      },
+      {
+        "step": "plan",
+        "action": "Determine the smallest implementation satisfying the objective and acceptance criteria."
+      },
+      {
+        "step": "implement",
+        "action": "Implement the required changes while respecting repository conventions and scope boundaries."
+      },
+      {
+        "step": "test",
+        "action": "Add or update relevant tests and execute required validation commands."
+      },
+      {
+        "step": "verify",
+        "action": "Verify acceptance criteria, inspect the final diff, and distinguish new failures from pre-existing failures."
+      },
+      {
+        "step": "report",
+        "action": "Produce the required structured execution report with verification evidence."
+      }
+    ],
+    "failure_handling": {
+      "ambiguity_policy": "Use explicit requirements and repository evidence. Do not invent requirements. Report unresolved material ambiguities that prevent correct implementation.",
+      "preserve_existing_changes": true,
+      "inspect_errors_before_retrying": true,
+      "do_not_silently_skip_failed_checks": true,
+      "stop_on_unrecoverable_errors": true,
+      "stop_on_unavoidable_scope_violations": true,
+      "report_blockers": true,
+      "retry_policy": {
+        "max_attempts": 3,
+        "require_error_analysis_before_retry": true,
+        "prevent_identical_retries": true,
+        "preserve_attempt_history": true
+      }
+    }
+  },
+  "output": {
+    "format": "json",
+    "required_fields": {
+      "status": "completed",
+      "summary": "{{implementation_summary}}",
+      "modified_files": [
+        {
+          "path": "{{modified_file_path}}",
+          "change": "{{file_change_description}}"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion_id": "AC-001",
+          "status": "not_verified",
+          "evidence": "{{verification_evidence}}"
+        }
+      ],
+      "validation_results": [
+        {
+          "command": "{{executed_command}}",
+          "status": "not_executed",
+          "exit_code": null,
+          "details": "{{execution_details}}"
+        }
+      ],
+      "unresolved_issues": [
+        "{{unresolved_issue}}"
+      ],
+      "human_intervention": {
+        "required": false,
+        "reason": null,
+        "action_required": null,
+        "resume_condition": null
+      },
+      "execution_metadata": {
+        "attempt_count": 0,
+        "started_at": null,
+        "completed_at": null,
+        "base_commit": null,
+        "completion_commit": null,
+        "branch": null
+      }
+    },
+    "reporting_rules": [
+      "Return valid JSON without additional Markdown formatting.",
+      "Report only changes and results supported by actual execution evidence.",
+      "Never claim that a command, build, or test succeeded unless it was executed successfully.",
+      "Distinguish completed, blocked, and failed execution.",
+      "Report every failed or unexecuted required validation.",
+      "Identify pre-existing failures separately from implementation failures.",
+      "Include evidence for every acceptance criterion.",
+      "Do not omit unresolved issues.",
+      "Do not claim completion when mandatory acceptance criteria remain unsatisfied.",
+      "Update execution tracking using actual execution events.",
+      "Preserve execution evidence across retries and resumptions.",
+      "Never fabricate Git commits, timestamps, test results, or modified files.",
+      "Identify human intervention requirements explicitly.",
+      "Return null for unavailable metadata rather than inventing values."
+    ],
+    "status_definitions": {
+      "completed": "All mandatory requirements and acceptance criteria are satisfied, and all required validation checks pass.",
+      "blocked": "Execution cannot be completed because of an unresolved essential ambiguity, unavailable dependency, external blocker, or required human intervention.",
+      "failed": "Implementation or required validation failed and the task cannot be considered complete."
+    }
+  }
+}

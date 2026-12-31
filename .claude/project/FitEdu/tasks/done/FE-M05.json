@@ -1,0 +1,288 @@
+{
+  "schema_version": "2.0",
+  "task_id": "FE-M05",
+  "tracking": {
+    "project_id": "FitEdu",
+    "execution_order": 50,
+    "status": "done",
+    "owner_required": false,
+    "depends_on": [],
+    "blocked_by": [],
+    "human_intervention": {
+      "required": false,
+      "reason": null,
+      "action_required": null,
+      "resume_condition": null
+    },
+    "execution_history": {
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "last_attempt_at": null,
+      "last_error": null,
+      "resume_note": null
+    },
+    "git": {
+      "base_commit": null,
+      "completion_commit": "37c220207b2a8d525b1035e0aac48cd900b3a132",
+      "branch": null
+    },
+    "timestamps": {
+      "created_at": "2026-11-05T18:27:37Z",
+      "updated_at": "2026-11-05T18:27:37Z",
+      "completed_at": "2026-10-18"
+    },
+    "done_date": "2026-10-18",
+    "done_commit": "37c220207b2a8d525b1035e0aac48cd900b3a132"
+  },
+  "task": {
+    "title": "AI coach live-test fixes and qwen3:8b default",
+    "objective": "Live tests of the local Ollama coach: Greek login validation, warming-up state, markdown stripped, short answers ending on a full sentence, 3x400-char context, temperature 0.1, presence penalty 1.5, qwen3:8b default, launcher hidden when the coach is off.",
+    "source": {
+      "type": "other",
+      "reference": "memory fitedu-ai-coach-live-test; git d6799b4, 37c2202"
+    }
+  },
+  "context": {
+    "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+    "target_projects": [
+      "src/FitEdu.Domain/FitEdu.Domain.csproj",
+      "src/FitEdu.Application/FitEdu.Application.csproj",
+      "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+      "src/FitEdu.Shared/FitEdu.Shared.csproj",
+      "src/FitEdu.Web/FitEdu.Web.csproj"
+    ],
+    "target_frameworks": [
+      ".NET 10 (Blazor Server SSR + loopback Web API)"
+    ],
+    "sdk_version": "10.0.403",
+    "background": "FitEdu is a mobile-first, bilingual (EN/EL) fitness-courses app forked from ResetYourFuture and renamed 2026-10-12. It is .NET 10 Blazor Server SSR with a loopback Web API, EF Core on SQL Server (LocalDB FitEduDb locally), SignalR, QuestPDF and a local Ollama coach (qwen3:8b + bge-m3). The repo github.com/s070s/FitEdu is PUBLIC, so nothing secret or personal may be committed. Master was 3fce98e on 2026-10-30, equal to origin and clean; nothing is in progress. Only Low/Info audit findings (111) and optional polish remain.",
+    "relevant_files": [],
+    "existing_components": []
+  },
+  "requirements": {
+    "functional": [
+      {
+        "id": "FR-001",
+        "description": "Live tests of the local Ollama coach: Greek login validation, warming-up state, markdown stripped, short answers ending on a full sentence, 3x400-char context, temperature 0.1, presence penalty 1.5, qwen3:8b default, launcher hidden when the coach is off."
+      }
+    ],
+    "non_functional": [],
+    "business_rules": []
+  },
+  "constraints": {
+    "scope": {
+      "in_scope": [
+        "Live tests of the local Ollama coach: Greek login validation, warming-up state, markdown stripped, short answers ending on a full sentence, 3x400-char context, temperature 0.1, presence penalty 1.5, qwen3:8b default, launcher hidden when the coach is off."
+      ],
+      "out_of_scope": []
+    },
+    "technical": [
+      "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+      "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "Keep the build warning-free (CI builds with -warnaserror).",
+      "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; CI pins DOTNET_SDK_PIN 10.0.403 with a generated global.json rollForward disable. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+      "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+      "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+    ],
+    "dependencies": {
+      "allow_new_dependencies": false,
+      "allowed_packages": [],
+      "forbidden_packages": []
+    },
+    "file_operations": {
+      "allow_creation": true,
+      "allow_modification": true,
+      "allow_deletion": false,
+      "restricted_paths": [
+        ".env",
+        ".claude/",
+        "linkedin-media/",
+        "tools/showcase-screenshots/",
+        "src/FitEdu.Web/packages.lock.json"
+      ]
+    },
+    "repository_rules": [
+      "Preserve existing functionality and public contracts unless explicitly instructed otherwise.",
+      "Preserve all pre-existing uncommitted changes.",
+      "Do not overwrite unrelated user changes.",
+      "Follow existing architecture and coding conventions.",
+      "Avoid unrelated refactoring and modifications.",
+      "Do not weaken, remove, or modify tests merely to make validation pass."
+    ],
+    "additional": [
+      "Ask before every push (each OK covers one push); no AI attribution in commits.",
+      "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+      "Assets: CC0, public domain or own work only.",
+      "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+      "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the handoffs folder.",
+      "Reports plain and short; judgement calls as numbered yes/no questions.",
+      "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working."
+    ]
+  },
+  "implementation": {
+    "guidance": [],
+    "rules": [
+      "Inspect the existing implementation before modifying files.",
+      "Prefer existing abstractions, components, and dependencies.",
+      "Implement the smallest complete change satisfying all requirements.",
+      "Follow existing error-handling, asynchronous programming, and dependency-injection conventions where applicable.",
+      "Avoid speculative functionality and unsupported assumptions.",
+      "Avoid unnecessary abstractions and complexity.",
+      "Keep changes directly related to the task objective."
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "requirement_ids": [
+        "FR-001"
+      ],
+      "description": "Live tests of the local Ollama coach: Greek login validation, warming-up state, markdown stripped, short answers ending on a full sentence, 3x400-char context, temperature 0.1, presence penalty 1.5, qwen3:8b default, launcher hidden when the coach is off.",
+      "verification_method": "source_inspection"
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn",
+        "purpose": "Format/style gate",
+        "required": true
+      },
+      {
+        "command": "dotnet build FitEdu.sln",
+        "purpose": "Build must have 0 warnings",
+        "required": true
+      },
+      {
+        "command": "dotnet test FitEdu.sln",
+        "purpose": "All test projects (2026-10-18 counts: Domain 208, Application 563, Infrastructure 274, Web 1046)",
+        "required": true
+      }
+    ],
+    "checks": [
+      "Verify every functional requirement.",
+      "Verify every applicable non-functional requirement.",
+      "Verify all applicable business rules.",
+      "Verify every acceptance criterion.",
+      "Run relevant existing and newly added tests.",
+      "Verify that existing behavior has not regressed.",
+      "Inspect the final Git diff for unrelated modifications."
+    ],
+    "existing_test_failures": "Identify pre-existing failures separately from failures introduced by the implementation. Never conceal, ignore, or weaken failing tests.",
+    "unavailable_checks": "Report every required check that cannot be executed and explain why.",
+    "expected_result": "all_required_checks_pass"
+  },
+  "execution": {
+    "workflow": [
+      {
+        "step": "inspect",
+        "action": "Inspect repository structure, Git status, relevant files, project configuration, existing implementation, and tests."
+      },
+      {
+        "step": "analyze",
+        "action": "Identify requirements, business rules, dependencies, constraints, and potential edge cases."
+      },
+      {
+        "step": "plan",
+        "action": "Determine the smallest implementation satisfying the objective and acceptance criteria."
+      },
+      {
+        "step": "implement",
+        "action": "Implement the required changes while respecting repository conventions and scope boundaries."
+      },
+      {
+        "step": "test",
+        "action": "Add or update relevant tests and execute required validation commands."
+      },
+      {
+        "step": "verify",
+        "action": "Verify acceptance criteria, inspect the final diff, and distinguish new failures from pre-existing failures."
+      },
+      {
+        "step": "report",
+        "action": "Produce the required structured execution report with verification evidence."
+      }
+    ],
+    "failure_handling": {
+      "ambiguity_policy": "Use explicit requirements and repository evidence. Do not invent requirements. Report unresolved material ambiguities that prevent correct implementation.",
+      "preserve_existing_changes": true,
+      "inspect_errors_before_retrying": true,
+      "do_not_silently_skip_failed_checks": true,
+      "stop_on_unrecoverable_errors": true,
+      "stop_on_unavoidable_scope_violations": true,
+      "report_blockers": true,
+      "retry_policy": {
+        "max_attempts": 3,
+        "require_error_analysis_before_retry": true,
+        "prevent_identical_retries": true,
+        "preserve_attempt_history": true
+      }
+    }
+  },
+  "output": {
+    "format": "json",
+    "required_fields": {
+      "status": "completed",
+      "summary": "{{implementation_summary}}",
+      "modified_files": [
+        {
+          "path": "{{modified_file_path}}",
+          "change": "{{file_change_description}}"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion_id": "AC-001",
+          "status": "not_verified",
+          "evidence": "{{verification_evidence}}"
+        }
+      ],
+      "validation_results": [
+        {
+          "command": "{{executed_command}}",
+          "status": "not_executed",
+          "exit_code": null,
+          "details": "{{execution_details}}"
+        }
+      ],
+      "unresolved_issues": [
+        "{{unresolved_issue}}"
+      ],
+      "human_intervention": {
+        "required": false,
+        "reason": null,
+        "action_required": null,
+        "resume_condition": null
+      },
+      "execution_metadata": {
+        "attempt_count": 0,
+        "started_at": null,
+        "completed_at": null,
+        "base_commit": null,
+        "completion_commit": null,
+        "branch": null
+      }
+    },
+    "reporting_rules": [
+      "Return valid JSON without additional Markdown formatting.",
+      "Report only changes and results supported by actual execution evidence.",
+      "Never claim that a command, build, or test succeeded unless it was executed successfully.",
+      "Distinguish completed, blocked, and failed execution.",
+      "Report every failed or unexecuted required validation.",
+      "Identify pre-existing failures separately from implementation failures.",
+      "Include evidence for every acceptance criterion.",
+      "Do not omit unresolved issues.",
+      "Do not claim completion when mandatory acceptance criteria remain unsatisfied.",
+      "Update execution tracking using actual execution events.",
+      "Preserve execution evidence across retries and resumptions.",
+      "Never fabricate Git commits, timestamps, test results, or modified files.",
+      "Identify human intervention requirements explicitly.",
+      "Return null for unavailable metadata rather than inventing values."
+    ],
+    "status_definitions": {
+      "completed": "All mandatory requirements and acceptance criteria are satisfied, and all required validation checks pass.",
+      "blocked": "Execution cannot be completed because of an unresolved essential ambiguity, unavailable dependency, external blocker, or required human intervention.",
+      "failed": "Implementation or required validation failed and the task cannot be considered complete."
+    }
+  }
+}

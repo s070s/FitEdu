@@ -1,0 +1,49 @@
+{
+  "project_id": "FitEdu",
+  "prefix": "FE",
+  "title": "FitEdu (repo folder EduFit)",
+  "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+  "target_projects": [
+    "src/FitEdu.Domain/FitEdu.Domain.csproj",
+    "src/FitEdu.Application/FitEdu.Application.csproj",
+    "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+    "src/FitEdu.Shared/FitEdu.Shared.csproj",
+    "src/FitEdu.Web/FitEdu.Web.csproj"
+  ],
+  "target_frameworks": [".NET 10 (Blazor Server SSR + loopback Web API)"],
+  "sdk_version": "10.0.405",
+  "background": "FitEdu is a mobile-first, bilingual (EN/EL) fitness-courses app forked from ResetYourFuture and renamed 2026-10-12. It is .NET 10 Blazor Server SSR with a loopback Web API, EF Core on SQL Server (LocalDB FitEduDb locally), SignalR, QuestPDF and a local Ollama coach (qwen3:8b + bge-m3). The repo github.com/s070s/FitEdu is PUBLIC, so nothing secret or personal may be committed. Only Low/Info audit findings (110) and optional polish remain.",
+  "technical": [
+    "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+    "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+    "Keep the build warning-free: tools/check.ps1 builds with -warnaserror (no GitHub Actions; every check runs locally).",
+    "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; tools/check.ps1 pins SDK 10.0.405 and its locked-mode restore fails on a different SDK. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+    "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+    "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+  ],
+  "additional": [
+    "Ask before every push (each OK covers one push); no AI attribution in commits.",
+    "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+    "Assets: CC0, public domain or own work only.",
+    "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+    "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the .claude/project folder.",
+    "Reports plain and short; judgement calls as numbered yes/no questions.",
+    "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working."
+  ],
+  "allowed_packages": [],
+  "forbidden_packages": [],
+  "restricted_paths": [
+    ".env",
+    ".claude/settings.local.json",
+    ".claude/worktrees/",
+    "linkedin-media/",
+    "tools/showcase-screenshots/",
+    "docs/assets/screenshots/",
+    "src/FitEdu.Web/packages.lock.json"
+  ],
+  "validation_commands": [
+    { "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn", "purpose": "Format/style gate", "required": true },
+    { "command": "dotnet build FitEdu.sln", "purpose": "Build must have 0 warnings", "required": true },
+    { "command": "dotnet test FitEdu.sln", "purpose": "All test projects", "required": true }
+  ]
+}

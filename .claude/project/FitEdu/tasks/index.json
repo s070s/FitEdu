@@ -1,0 +1,1041 @@
+{
+  "resume_task_id": "FE-PIECE-10",
+  "resume_label": "next task",
+  "tasks": [
+    {
+      "task_id": "FE-STRIP-GHA",
+      "execution_order": 9,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Strip GitHub Actions completely"
+    },
+    {
+      "task_id": "FE-M01",
+      "execution_order": 10,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Fitness transformation of ResetYourFuture, public repo"
+    },
+    {
+      "task_id": "FE-M02",
+      "execution_order": 20,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "EN/EL language audit and fixes"
+    },
+    {
+      "task_id": "FE-M03",
+      "execution_order": 30,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Packages 10.0.13 and CI SDK pin 10.0.402"
+    },
+    {
+      "task_id": "FE-M04",
+      "execution_order": 40,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Warning-free build and CI -warnaserror"
+    },
+    {
+      "task_id": "FE-M05",
+      "execution_order": 50,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "AI coach live-test fixes and qwen3:8b default"
+    },
+    {
+      "task_id": "FE-M06",
+      "execution_order": 60,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Public-demo seeding and Azure demo script"
+    },
+    {
+      "task_id": "FE-M07",
+      "execution_order": 70,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "e2e suite on Playwright 1.64.1"
+    },
+    {
+      "task_id": "FE-M08",
+      "execution_order": 80,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "CI SDK pin 10.0.403 and local screenshot tool excluded"
+    },
+    {
+      "task_id": "FE-M09",
+      "execution_order": 90,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "LinkedIn media and texts prepared"
+    },
+    {
+      "task_id": "FE-M10",
+      "execution_order": 100,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "July 2026 audit: Critical, High and Medium cleared"
+    },
+    {
+      "task_id": "FE-OWN-NEXT",
+      "execution_order": 200,
+      "status": "blocked_owner",
+      "owner_required": true,
+      "depends_on": [],
+      "title": "Owner picks the next work"
+    },
+    {
+      "task_id": "FE-AZ-01",
+      "execution_order": 210,
+      "status": "blocked_owner",
+      "owner_required": true,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Owner: approve Azure CLI install, create Azure account, run az login"
+    },
+    {
+      "task_id": "FE-AZ-02",
+      "execution_order": 220,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-AZ-01"
+      ],
+      "title": "Deploy the free Azure demo and verify it live"
+    },
+    {
+      "task_id": "FE-AZ-03",
+      "execution_order": 230,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-AZ-02"
+      ],
+      "title": "Fill LinkedIn placeholders and hand the texts to the owner"
+    },
+    {
+      "task_id": "FE-P13-01",
+      "execution_order": 300,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Plan 13: replace hard-coded px/ms/hex with design tokens in ~28 .razor.css files"
+    },
+    {
+      "task_id": "FE-P13-02",
+      "execution_order": 310,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Plan 13: nav-link underline scale-in micro-interaction"
+    },
+    {
+      "task_id": "FE-P13-03",
+      "execution_order": 320,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Plan 13: SkeletonBlock instead of LoadingSpinner on paged list pages"
+    },
+    {
+      "task_id": "FE-P13-04",
+      "execution_order": 330,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Plan 13: formal Lighthouse run and paint/FPS traces"
+    },
+    {
+      "task_id": "FE-PERF-01",
+      "execution_order": 335,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-P13-04"
+      ],
+      "title": "Mobile first paint: compressed, long-cached static assets, no render-blocking CDN icons, page-only scripts"
+    },
+    {
+      "task_id": "FE-PERF-02",
+      "execution_order": 336,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-P13-04"
+      ],
+      "title": "Paint-only work in micro-interactions: course cards repaint while scrolling, colour transitions repaint"
+    },
+    {
+      "task_id": "FE-INV-01",
+      "execution_order": 337,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-PERF-02"
+      ],
+      "title": "Enumerate every component, feature and piece of FitEdu, then file one audit-and-fix task per piece"
+    },
+    {
+      "task_id": "FE-PIECE-01",
+      "execution_order": 338,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Authentication, sessions and sign-in endpoints"
+    },
+    {
+      "task_id": "FE-PIECE-02",
+      "execution_order": 339,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01",
+        "FE-PIECE-01"
+      ],
+      "title": "Audit and fix: Account pages (login, registration, forgot password) and email flows"
+    },
+    {
+      "task_id": "FE-PIECE-03",
+      "execution_order": 340,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: HTTP security pipeline (headers, CSP, rate limiting) and service composition"
+    },
+    {
+      "task_id": "FE-PIECE-04",
+      "execution_order": 341,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Admin user management, impersonation and analytics"
+    },
+    {
+      "task_id": "FE-PIECE-05",
+      "execution_order": 342,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: File storage, uploads and media serving"
+    },
+    {
+      "task_id": "FE-PIECE-06",
+      "execution_order": 343,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Database context, EF configurations and migrations"
+    },
+    {
+      "task_id": "FE-PIECE-06b",
+      "execution_order": 344,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01",
+        "FE-PIECE-06"
+      ],
+      "title": "Audit and fix: schema changes (DB-4, DB-7, DB-9, DB-12, DQ-6) as one migration"
+    },
+    {
+      "task_id": "FE-PIECE-07",
+      "execution_order": 345,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Assessments: services, API, schema mapping and seed content"
+    },
+    {
+      "task_id": "FE-PIECE-08",
+      "execution_order": 346,
+      "status": "blocked_owner",
+      "owner_required": true,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Profile, privacy and legal pages"
+    },
+    {
+      "task_id": "FE-PIECE-09",
+      "execution_order": 347,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Subscriptions and billing backend"
+    },
+    {
+      "task_id": "FE-PIECE-10",
+      "execution_order": 348,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Pricing, billing and checkout pages"
+    },
+    {
+      "task_id": "FE-PIECE-11",
+      "execution_order": 349,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Chat: services, API and hub"
+    },
+    {
+      "task_id": "FE-PIECE-12",
+      "execution_order": 350,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Calls: signaling hub, live state and call persistence"
+    },
+    {
+      "task_id": "FE-PIECE-13",
+      "execution_order": 351,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: AI coach (Ollama): retrieval, tools, indexing and API"
+    },
+    {
+      "task_id": "FE-PIECE-14",
+      "execution_order": 352,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Certificates: PDF generation, verification, download and pages"
+    },
+    {
+      "task_id": "FE-PIECE-15",
+      "execution_order": 353,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Startup, configuration, logging and health"
+    },
+    {
+      "task_id": "FE-PIECE-23",
+      "execution_order": 354,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: API plumbing: OpenAPI, ServiceResult, paging and Web-to-API consumer base"
+    },
+    {
+      "task_id": "FE-PIECE-24",
+      "execution_order": 355,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Localization EN/EL infrastructure and shared resources"
+    },
+    {
+      "task_id": "FE-PIECE-16",
+      "execution_order": 356,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Courses: catalog, enrollment and progress (services and API)"
+    },
+    {
+      "task_id": "FE-PIECE-17",
+      "execution_order": 357,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Landing page and member dashboard"
+    },
+    {
+      "task_id": "FE-PIECE-18",
+      "execution_order": 358,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Notifications: service, hub, bell and page"
+    },
+    {
+      "task_id": "FE-PIECE-19",
+      "execution_order": 359,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Scheduled live sessions (member and admin)"
+    },
+    {
+      "task_id": "FE-PIECE-20",
+      "execution_order": 360,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Learning paths: services, API and seed content"
+    },
+    {
+      "task_id": "FE-PIECE-21",
+      "execution_order": 361,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Exercise library: services and API"
+    },
+    {
+      "task_id": "FE-PIECE-22",
+      "execution_order": 362,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Site search (service, API, search box, page)"
+    },
+    {
+      "task_id": "FE-PIECE-25",
+      "execution_order": 363,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Course catalog UI (list, filters, cards)"
+    },
+    {
+      "task_id": "FE-PIECE-26",
+      "execution_order": 364,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Course detail page"
+    },
+    {
+      "task_id": "FE-PIECE-27",
+      "execution_order": 365,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Lesson viewer and Markdown rendering"
+    },
+    {
+      "task_id": "FE-PIECE-28",
+      "execution_order": 366,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: App shell: layout, navigation, routing and error pages"
+    },
+    {
+      "task_id": "FE-PIECE-29",
+      "execution_order": 367,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Chat UI"
+    },
+    {
+      "task_id": "FE-PIECE-30",
+      "execution_order": 368,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Call UI and WebRTC interop"
+    },
+    {
+      "task_id": "FE-PIECE-31",
+      "execution_order": 369,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: AI coach widget UI"
+    },
+    {
+      "task_id": "FE-PIECE-32",
+      "execution_order": 370,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Assessment pages (catalog, form, history)"
+    },
+    {
+      "task_id": "FE-PIECE-33",
+      "execution_order": 371,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Learning path pages (member and admin)"
+    },
+    {
+      "task_id": "FE-PIECE-34",
+      "execution_order": 372,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Exercise pages and components"
+    },
+    {
+      "task_id": "FE-PIECE-35",
+      "execution_order": 373,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Blog: services, API and seed"
+    },
+    {
+      "task_id": "FE-PIECE-36",
+      "execution_order": 374,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Blog pages (public and admin editor)"
+    },
+    {
+      "task_id": "FE-PIECE-37",
+      "execution_order": 375,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Course authoring: admin services, API and seed content"
+    },
+    {
+      "task_id": "FE-PIECE-38",
+      "execution_order": 376,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Course authoring UI (admin courses, lessons, modals)"
+    },
+    {
+      "task_id": "FE-PIECE-39",
+      "execution_order": 377,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Admin assessment pages"
+    },
+    {
+      "task_id": "FE-PIECE-40",
+      "execution_order": 378,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Testimonials (public and admin)"
+    },
+    {
+      "task_id": "FE-PIECE-41",
+      "execution_order": 379,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Categories (public and admin)"
+    },
+    {
+      "task_id": "FE-PIECE-42",
+      "execution_order": 380,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Course reviews and moderation"
+    },
+    {
+      "task_id": "FE-PIECE-43",
+      "execution_order": 381,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Demo data seeding and seed test suite"
+    },
+    {
+      "task_id": "FE-PIECE-44",
+      "execution_order": 382,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Exercise content, 1,746 images and asset manifest"
+    },
+    {
+      "task_id": "FE-PIECE-45",
+      "execution_order": 383,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Shared UI components, forms and JS interop"
+    },
+    {
+      "task_id": "FE-PIECE-46",
+      "execution_order": 384,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Design tokens, global CSS, static assets, SEO and site settings"
+    },
+    {
+      "task_id": "FE-PIECE-47",
+      "execution_order": 385,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Build gates, coverage, format and tooling"
+    },
+    {
+      "task_id": "FE-PIECE-47b",
+      "execution_order": 386,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Docs and governance"
+    },
+    {
+      "task_id": "FE-PIECE-48",
+      "execution_order": 387,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-INV-01"
+      ],
+      "title": "Audit and fix: Test infrastructure: TestSupport, app factories and e2e suite"
+    },
+    {
+      "task_id": "FE-QUILL-01",
+      "execution_order": 388,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-PIECE-05"
+      ],
+      "title": "Vendor Quill 2.0.3 into the app (no CDN)"
+    },
+    {
+      "task_id": "FE-ADMIN-AUDIT-01",
+      "execution_order": 389,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-PIECE-05"
+      ],
+      "title": "Admin action audit table"
+    },
+    {
+      "task_id": "FE-PIECE-FINAL",
+      "execution_order": 399,
+      "status": "todo",
+      "owner_required": false,
+      "depends_on": [
+        "FE-PIECE-01",
+        "FE-PIECE-02",
+        "FE-PIECE-03",
+        "FE-PIECE-04",
+        "FE-PIECE-05",
+        "FE-PIECE-06",
+        "FE-PIECE-06b",
+        "FE-PIECE-07",
+        "FE-PIECE-08",
+        "FE-PIECE-09",
+        "FE-PIECE-10",
+        "FE-PIECE-11",
+        "FE-PIECE-12",
+        "FE-PIECE-13",
+        "FE-PIECE-14",
+        "FE-PIECE-15",
+        "FE-PIECE-23",
+        "FE-PIECE-24",
+        "FE-PIECE-16",
+        "FE-PIECE-17",
+        "FE-PIECE-18",
+        "FE-PIECE-19",
+        "FE-PIECE-20",
+        "FE-PIECE-21",
+        "FE-PIECE-22",
+        "FE-PIECE-25",
+        "FE-PIECE-26",
+        "FE-PIECE-27",
+        "FE-PIECE-28",
+        "FE-PIECE-29",
+        "FE-PIECE-30",
+        "FE-PIECE-31",
+        "FE-PIECE-32",
+        "FE-PIECE-33",
+        "FE-PIECE-34",
+        "FE-PIECE-35",
+        "FE-PIECE-36",
+        "FE-PIECE-37",
+        "FE-PIECE-38",
+        "FE-PIECE-39",
+        "FE-PIECE-40",
+        "FE-PIECE-41",
+        "FE-PIECE-42",
+        "FE-PIECE-43",
+        "FE-PIECE-44",
+        "FE-PIECE-45",
+        "FE-PIECE-46",
+        "FE-PIECE-47",
+        "FE-PIECE-47b",
+        "FE-PIECE-48"
+      ],
+      "title": "Second, independent whole-app audit after all piece tasks: zero new Critical/High/Medium"
+    },
+    {
+      "task_id": "FE-AUD-21",
+      "execution_order": 400,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 21 (ARCH): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-22",
+      "execution_order": 410,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 22 (CQ): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-23",
+      "execution_order": 420,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 23 (MAINT): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-24",
+      "execution_order": 430,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 24 (TEST): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-25",
+      "execution_order": 440,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 25 (SEC): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-26",
+      "execution_order": 450,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 26 (REL): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-27",
+      "execution_order": 460,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 27 (BIZ): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-28",
+      "execution_order": 470,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 28 (DQ): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-29",
+      "execution_order": 480,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 29 (COMP): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-30",
+      "execution_order": 490,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 30 (DB): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-31",
+      "execution_order": 500,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 31 (API): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-32",
+      "execution_order": 510,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 32 (UI): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-33",
+      "execution_order": 520,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 33 (UX): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-34",
+      "execution_order": 530,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 34 (PERF): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-35",
+      "execution_order": 540,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 35 (SCALE): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-36",
+      "execution_order": 550,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 36 (AVAIL): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-37",
+      "execution_order": 560,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 37 (LOG): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-38",
+      "execution_order": 570,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 38 (OBS): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-39",
+      "execution_order": 580,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 39 (CFG): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-40",
+      "execution_order": 590,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 40 (BUILD): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-41",
+      "execution_order": 600,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 41 (CLOUD): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-42",
+      "execution_order": 610,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 42 (OPS): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-43",
+      "execution_order": 620,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 43 (DEP): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-44",
+      "execution_order": 630,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 44 (DOC): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-AUD-45",
+      "execution_order": 640,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [
+        "FE-OWN-NEXT"
+      ],
+      "title": "Audit 45 (GOV): close open Low/Info findings"
+    },
+    {
+      "task_id": "FE-EMAIL-01",
+      "execution_order": 641,
+      "status": "done",
+      "owner_required": false,
+      "depends_on": [],
+      "title": "Email auth flows: finish or drop the unbuilt tasks 3-9 of the 2026-06-25 plan"
+    }
+  ]
+}

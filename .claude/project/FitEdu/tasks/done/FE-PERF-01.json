@@ -1,0 +1,369 @@
+{
+  "schema_version": "2.0",
+  "task_id": "FE-PERF-01",
+  "tracking": {
+    "project_id": "FitEdu",
+    "execution_order": 335,
+    "status": "done",
+    "owner_required": false,
+    "depends_on": [
+      "FE-P13-04"
+    ],
+    "blocked_by": [],
+    "human_intervention": {
+      "required": false,
+      "reason": null,
+      "action_required": null,
+      "resume_condition": null
+    },
+    "execution_history": {
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "last_attempt_at": "2026-11-15T17:12:00Z",
+      "last_error": null,
+      "resume_note": "a822b9e..e2728be pushed: MapStaticAssets().ShortCircuit() before auth (br/gzip, fingerprinted immutable CSS/JS/fonts incl. blazor.web.js), /images via UseStaticFiles 7-day cache, bootstrap-icons 1.11.3 vendored + preloaded (owner OK'd download), first card image fetchpriority high, DisableStaticAssetNotFoundRuntimeFallback (real API routes keep 405), Production-environment tests; also the courses list h2 (heading-order). Release Lighthouse mobile 56-64 -> 77-91, desktop 91-94 -> 98-100 (gap explained in the Plan 13 note). Opus FAIL (1 Med 5 Low) -> fixed -> re-review PASS (1 Low fixed). check.ps1 2104 pass."
+    },
+    "git": {
+      "base_commit": "09e6d17",
+      "completion_commit": "e2728be",
+      "branch": "master"
+    },
+    "timestamps": {
+      "created_at": "2026-11-15T17:08:34Z",
+      "updated_at": "2026-11-15T19:53:51Z",
+      "completed_at": "2026-11-15T19:53:51Z"
+    },
+    "done_date": "2026-11-15",
+    "done_commit": "e2728be"
+  },
+  "task": {
+    "title": "Mobile first paint: compressed, long-cached static assets, no render-blocking CDN icons, page-only scripts",
+    "objective": "Raise the mobile Lighthouse performance score of the public pages (56-59 on 2026-11-15, first paint 5.3-6.2 s) to at least 90 without changing how any page looks.",
+    "source": {
+      "type": "technical_design",
+      "reference": "FE-P13-04 measurements, handoffs FitEdu/docs/plans/00-INDEX.md Plan 13 note"
+    }
+  },
+  "context": {
+    "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+    "target_projects": [
+      "src/FitEdu.Domain/FitEdu.Domain.csproj",
+      "src/FitEdu.Application/FitEdu.Application.csproj",
+      "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+      "src/FitEdu.Shared/FitEdu.Shared.csproj",
+      "src/FitEdu.Web/FitEdu.Web.csproj"
+    ],
+    "target_frameworks": [
+      ".NET 10 (Blazor Server SSR + loopback Web API)"
+    ],
+    "sdk_version": "10.0.403",
+    "background": "Release publish on Kestrel: CSS/JS have no Content-Encoding and no long Cache-Control although publish writes .br/.gz files and the endpoints manifest (Program.cs:104 uses app.UseStaticFiles(StaticFileCaching.CreateOptions()); MapStaticAssets is not used). FitEdu.Web.styles.css is 84 KB unminified. bootstrap-icons 1.11.3 CSS and woff2 load render-blocking from cdn.jsdelivr.net without font-display swap. js/webrtc-interop.js loads on every page. lcp-discovery-insight fails on 4 pages (hero/cover image not discoverable early or not high priority).",
+    "relevant_files": [
+      {
+        "path": "src/FitEdu.Web/Program.cs",
+        "purpose": "Static asset pipeline"
+      },
+      {
+        "path": "src/FitEdu.Web/Startup/StaticFileCaching.cs",
+        "purpose": "PERF-12 image caching to keep"
+      },
+      {
+        "path": "src/FitEdu.Web/Components/App.razor",
+        "purpose": "Head links and scripts (find the real path with rg)"
+      },
+      {
+        "path": "C:/Users/GS/Desktop/handoffs/FitEdu/docs/perf/lighthouse-pages.sh",
+        "purpose": "Re-measure"
+      }
+    ],
+    "existing_components": []
+  },
+  "requirements": {
+    "functional": [
+      {
+        "id": "FR-001",
+        "description": "Serve the published static assets compressed (br/gzip) with fingerprinted URLs and immutable caching (MapStaticAssets or the equivalent), keeping the 7-day /images rule of PERF-12 and the security headers."
+      },
+      {
+        "id": "FR-002",
+        "description": "Self-host the bootstrap-icons font and CSS (license MIT, same version) or load them without blocking first paint, with font-display swap; no icon may change."
+      },
+      {
+        "id": "FR-003",
+        "description": "Load webrtc-interop.js only on the pages that use it."
+      },
+      {
+        "id": "FR-004",
+        "description": "Make each page's LCP image discoverable in the HTML with fetchpriority high and no lazy loading."
+      }
+    ],
+    "non_functional": [
+      {
+        "id": "NFR-001",
+        "category": "performance",
+        "description": "Mobile Lighthouse performance at least 90 on /, /courses, /blog, /paths, /exercises, /pricing (Release publish, localhost); desktop at least 95.",
+        "target": null,
+        "verification_method": "command"
+      },
+      {
+        "id": "NFR-002",
+        "category": "compatibility",
+        "description": "No visual change: screenshots of the six pages at 390 and 1280 equal before and after.",
+        "target": null,
+        "verification_method": "manual_verification"
+      }
+    ],
+    "business_rules": []
+  },
+  "constraints": {
+    "scope": {
+      "in_scope": [
+        "Raise the mobile Lighthouse performance score of the public pages (56-59 on 2026-11-15, first paint 5.3-6.2 s) to at least 90 without changing how any page looks."
+      ],
+      "out_of_scope": []
+    },
+    "technical": [
+      "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+      "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "Keep the build warning-free (CI builds with -warnaserror).",
+      "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; CI pins DOTNET_SDK_PIN 10.0.403 with a generated global.json rollForward disable. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+      "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+      "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+    ],
+    "dependencies": {
+      "allow_new_dependencies": false,
+      "allowed_packages": [],
+      "forbidden_packages": []
+    },
+    "file_operations": {
+      "allow_creation": true,
+      "allow_modification": true,
+      "allow_deletion": false,
+      "restricted_paths": [
+        ".env",
+        ".claude/",
+        "linkedin-media/",
+        "tools/showcase-screenshots/",
+        "src/FitEdu.Web/packages.lock.json"
+      ]
+    },
+    "repository_rules": [
+      "Preserve existing functionality and public contracts unless explicitly instructed otherwise.",
+      "Preserve all pre-existing uncommitted changes.",
+      "Do not overwrite unrelated user changes.",
+      "Follow existing architecture and coding conventions.",
+      "Avoid unrelated refactoring and modifications.",
+      "Do not weaken, remove, or modify tests merely to make validation pass."
+    ],
+    "additional": [
+      "Ask before every push (each OK covers one push); no AI attribution in commits.",
+      "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+      "Assets: CC0, public domain or own work only.",
+      "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+      "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the handoffs folder.",
+      "Reports plain and short; judgement calls as numbered yes/no questions.",
+      "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working."
+    ]
+  },
+  "implementation": {
+    "guidance": [],
+    "rules": [
+      "Inspect the existing implementation before modifying files.",
+      "Prefer existing abstractions, components, and dependencies.",
+      "Implement the smallest complete change satisfying all requirements.",
+      "Follow existing error-handling, asynchronous programming, and dependency-injection conventions where applicable.",
+      "Avoid speculative functionality and unsupported assumptions.",
+      "Avoid unnecessary abstractions and complexity.",
+      "Keep changes directly related to the task objective."
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004"
+      ],
+      "description": "Lighthouse table in the Plan 13 note updated with before and after; every target met or the gap explained.",
+      "verification_method": "command"
+    },
+    {
+      "id": "AC-002",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004"
+      ],
+      "description": "tools/check.ps1 passes; integration tests cover the Cache-Control and Content-Encoding of a CSS file and of an image.",
+      "verification_method": "automated_test"
+    },
+    {
+      "id": "AC-003",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004"
+      ],
+      "description": "Opus reviewer PASS.",
+      "verification_method": "review"
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "pwsh -NoProfile -File tools/check.ps1",
+        "purpose": "Full local gate",
+        "required": true
+      },
+      {
+        "command": "bash C:/Users/GS/Desktop/handoffs/FitEdu/docs/perf/lighthouse-pages.sh",
+        "purpose": "Lighthouse on the six pages (edit the port to the release preview)",
+        "required": true
+      },
+      {
+        "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn",
+        "purpose": "Format/style gate",
+        "required": true
+      },
+      {
+        "command": "dotnet build FitEdu.sln",
+        "purpose": "Build must have 0 warnings",
+        "required": true
+      },
+      {
+        "command": "dotnet test FitEdu.sln",
+        "purpose": "All test projects (2026-10-18 counts: Domain 208, Application 563, Infrastructure 274, Web 1046)",
+        "required": true
+      }
+    ],
+    "checks": [
+      "Verify every functional requirement.",
+      "Verify every applicable non-functional requirement.",
+      "Verify all applicable business rules.",
+      "Verify every acceptance criterion.",
+      "Run relevant existing and newly added tests.",
+      "Verify that existing behavior has not regressed.",
+      "Inspect the final Git diff for unrelated modifications."
+    ],
+    "existing_test_failures": "Identify pre-existing failures separately from failures introduced by the implementation. Never conceal, ignore, or weaken failing tests.",
+    "unavailable_checks": "Report every required check that cannot be executed and explain why.",
+    "expected_result": "all_required_checks_pass"
+  },
+  "execution": {
+    "workflow": [
+      {
+        "step": "inspect",
+        "action": "Inspect repository structure, Git status, relevant files, project configuration, existing implementation, and tests."
+      },
+      {
+        "step": "analyze",
+        "action": "Identify requirements, business rules, dependencies, constraints, and potential edge cases."
+      },
+      {
+        "step": "plan",
+        "action": "Determine the smallest implementation satisfying the objective and acceptance criteria."
+      },
+      {
+        "step": "implement",
+        "action": "Implement the required changes while respecting repository conventions and scope boundaries."
+      },
+      {
+        "step": "test",
+        "action": "Add or update relevant tests and execute required validation commands."
+      },
+      {
+        "step": "verify",
+        "action": "Verify acceptance criteria, inspect the final diff, and distinguish new failures from pre-existing failures."
+      },
+      {
+        "step": "report",
+        "action": "Produce the required structured execution report with verification evidence."
+      }
+    ],
+    "failure_handling": {
+      "ambiguity_policy": "Use explicit requirements and repository evidence. Do not invent requirements. Report unresolved material ambiguities that prevent correct implementation.",
+      "preserve_existing_changes": true,
+      "inspect_errors_before_retrying": true,
+      "do_not_silently_skip_failed_checks": true,
+      "stop_on_unrecoverable_errors": true,
+      "stop_on_unavoidable_scope_violations": true,
+      "report_blockers": true,
+      "retry_policy": {
+        "max_attempts": 3,
+        "require_error_analysis_before_retry": true,
+        "prevent_identical_retries": true,
+        "preserve_attempt_history": true
+      }
+    }
+  },
+  "output": {
+    "format": "json",
+    "required_fields": {
+      "status": "completed",
+      "summary": "{{implementation_summary}}",
+      "modified_files": [
+        {
+          "path": "{{modified_file_path}}",
+          "change": "{{file_change_description}}"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion_id": "AC-001",
+          "status": "not_verified",
+          "evidence": "{{verification_evidence}}"
+        }
+      ],
+      "validation_results": [
+        {
+          "command": "{{executed_command}}",
+          "status": "not_executed",
+          "exit_code": null,
+          "details": "{{execution_details}}"
+        }
+      ],
+      "unresolved_issues": [
+        "{{unresolved_issue}}"
+      ],
+      "human_intervention": {
+        "required": false,
+        "reason": null,
+        "action_required": null,
+        "resume_condition": null
+      },
+      "execution_metadata": {
+        "attempt_count": 0,
+        "started_at": null,
+        "completed_at": null,
+        "base_commit": null,
+        "completion_commit": null,
+        "branch": null
+      }
+    },
+    "reporting_rules": [
+      "Return valid JSON without additional Markdown formatting.",
+      "Report only changes and results supported by actual execution evidence.",
+      "Never claim that a command, build, or test succeeded unless it was executed successfully.",
+      "Distinguish completed, blocked, and failed execution.",
+      "Report every failed or unexecuted required validation.",
+      "Identify pre-existing failures separately from implementation failures.",
+      "Include evidence for every acceptance criterion.",
+      "Do not omit unresolved issues.",
+      "Do not claim completion when mandatory acceptance criteria remain unsatisfied.",
+      "Update execution tracking using actual execution events.",
+      "Preserve execution evidence across retries and resumptions.",
+      "Never fabricate Git commits, timestamps, test results, or modified files.",
+      "Identify human intervention requirements explicitly.",
+      "Return null for unavailable metadata rather than inventing values."
+    ],
+    "status_definitions": {
+      "completed": "All mandatory requirements and acceptance criteria are satisfied, and all required validation checks pass.",
+      "blocked": "Execution cannot be completed because of an unresolved essential ambiguity, unavailable dependency, external blocker, or required human intervention.",
+      "failed": "Implementation or required validation failed and the task cannot be considered complete."
+    }
+  }
+}

@@ -1,0 +1,348 @@
+{
+  "schema_version": "2.0",
+  "task_id": "FE-INV-01",
+  "tracking": {
+    "project_id": "FitEdu",
+    "execution_order": 337,
+    "status": "done",
+    "owner_required": false,
+    "depends_on": [
+      "FE-PERF-02"
+    ],
+    "blocked_by": [],
+    "human_intervention": {
+      "required": false,
+      "reason": null,
+      "action_required": null,
+      "resume_condition": null
+    },
+    "execution_history": {
+      "attempt_count": 1,
+      "max_attempts": 3,
+      "last_attempt_at": "2026-11-15T20:03:14Z",
+      "last_error": null,
+      "resume_note": "PIECES.md lists 65 pieces in 50 audit tasks (FE-PIECE-01..48, 06b, 47b; orders 338-387); check-coverage.mjs proves every tracked file outside the owner-restricted folders is assigned exactly once (2868 files); the 110 open Low/Info findings of FE-AUD-21..45 and FE-EMAIL-01 are folded into the piece rows (FE-AUD/EMAIL closed as superseded); owner-accepted items recorded as a business rule; Opus PASS after one fix round"
+    },
+    "git": {
+      "base_commit": "dd53e10",
+      "completion_commit": null,
+      "branch": "master"
+    },
+    "timestamps": {
+      "created_at": "2026-11-15T19:29:32Z",
+      "updated_at": "2026-11-15T20:38:51Z",
+      "completed_at": "2026-11-15T20:38:51Z"
+    },
+    "done_date": "2026-11-15",
+    "done_commit": null
+  },
+  "task": {
+    "title": "Enumerate every component, feature and piece of FitEdu, then file one audit-and-fix task per piece",
+    "objective": "Owner 2026-11-15 21:28 (verbatim): \"Enumerate every individual component,feature, \\\"piece\\\" of the whole application. Then for each piece do a thorough review/audit to address,fix,improve all critical,high,medium,low,info issues.\" Build the complete inventory of FitEdu and import one FE-PIECE-<NN> task per piece.",
+    "source": {
+      "type": "user_request",
+      "reference": "chat 2026-11-15 21:28"
+    }
+  },
+  "context": {
+    "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+    "target_projects": [
+      "src/FitEdu.Domain/FitEdu.Domain.csproj",
+      "src/FitEdu.Application/FitEdu.Application.csproj",
+      "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+      "src/FitEdu.Shared/FitEdu.Shared.csproj",
+      "src/FitEdu.Web/FitEdu.Web.csproj"
+    ],
+    "target_frameworks": [
+      ".NET 10 (Blazor Server SSR + loopback Web API)"
+    ],
+    "sdk_version": "10.0.403",
+    "background": "Repo C:/Users/GS/Desktop/Dev/EduFit: src/FitEdu.Domain, Application, Infrastructure, Shared, Web (Blazor Server SSR pages, Layout, Shared/Components, Services, Startup, Controllers/Web API, SignalR hubs chat/call/notifications, wwwroot css/js), tests (Domain, Application, Infrastructure, Web, e2e), tools/check.ps1, migrations, resources EN/EL (.resx + .el.resx + Designer.cs), the Ollama coach (qwen3:8b + bge-m3), QuestPDF certificates, WebRTC calls. Existing audit backlog: FE-AUD-21..45 (Low/Info findings grouped by audit area) and FE-EMAIL-01; their open findings are folded into the piece tasks, not audited twice.",
+    "relevant_files": [
+      {
+        "path": "C:/Users/GS/Desktop/handoffs/FitEdu/docs/audits/PIECES.md",
+        "purpose": "The inventory this task writes"
+      },
+      {
+        "path": "C:/Users/GS/Desktop/handoffs/FitEdu/tasks/FE-AUD-21.json",
+        "purpose": "Existing Low/Info backlog to map onto pieces (21..45)"
+      }
+    ],
+    "existing_components": []
+  },
+  "requirements": {
+    "functional": [
+      {
+        "id": "FR-001",
+        "description": "List every piece once, with no overlap and nothing left out: each user-facing feature (pages and flows for anonymous, student, coach/instructor and admin roles: courses, lessons, paths, exercises, assessments, certificates, blog, search, notifications, chat, calls, the AI coach, subscriptions/pricing, account/auth/email, admin screens), each shared UI component, each Web API controller group, each SignalR hub, each application service and domain aggregate, infrastructure (EF Core context, migrations, seeding, file storage, email, Ollama client, PDF), cross-cutting pieces (security headers/CSP, auth/JWT/cookies, rate limiting, localization EN/EL, logging, error pages, static assets, accessibility, responsive layout, design tokens/CSS), and the tooling (tools/check.ps1, tests, e2e, docs). For each piece: name, files/folders, owning layer, public surface (routes, endpoints, hub methods), tests that cover it, and its size (lines, via tokei)."
+      },
+      {
+        "id": "FR-002",
+        "description": "Group the pieces into tasks of a reviewable size (about 300-2,500 lines of production code each; a large feature splits along its layers, small related pieces join), so every file of the solution belongs to exactly one task; prove it with a script that lists every tracked file under src/ and tests/ and its task (no file unassigned, none twice)."
+      },
+      {
+        "id": "FR-003",
+        "description": "Map every open finding of FE-AUD-21..45 and the FE-EMAIL-01 scope onto the piece it belongs to; those rows become superseded by the piece tasks (status note), so nothing is audited or fixed twice."
+      },
+      {
+        "id": "FR-004",
+        "description": "Import the tasks FE-PIECE-01..NN (orders 338-399, in risk order: security, data integrity and payments first, cosmetic last) with the template in FR-4, plus FE-PIECE-FINAL."
+      },
+      {
+        "id": "FR-005",
+        "description": "Each FE-PIECE row: objective 'Audit and fix <piece>'; the files; the checklist: correctness, crashes and hangs, data loss, security (authz on every endpoint and hub method, input validation, CSRF, XSS, injection, secrets, file upload), privacy/GDPR, performance (queries, N+1, allocations, render cost), concurrency and lifetimes (DbContext, circuits, disposables), error handling and logging, localization EN/EL parity, accessibility (WCAG 2.2 AA), responsive layout at 390/768/1280, UI/UX consistency, test health (missing, false-green, flaky), dead code and duplication, docs drift; severity scale Critical/High/Medium/Low/Info from the audit-swarm skill; every finding at every severity fixed at the root with a red-then-green test where behaviour changes, or recorded with a reason when it cannot be fixed (owner decision, external service); gate tools/check.ps1 plus the browser check of the piece's pages; Opus reviewer PASS."
+      }
+    ],
+    "non_functional": [],
+    "business_rules": []
+  },
+  "constraints": {
+    "scope": {
+      "in_scope": [
+        "Owner 2026-11-15 21:28 (verbatim): \"Enumerate every individual component,feature, \\\"piece\\\" of the whole application. Then for each piece do a thorough review/audit to address,fix,improve all critical,high,medium,low,info issues.\" Build the complete inventory of FitEdu and import one FE-PIECE-<NN> task per piece."
+      ],
+      "out_of_scope": []
+    },
+    "technical": [
+      "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+      "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "Keep the build warning-free (CI builds with -warnaserror).",
+      "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; CI pins DOTNET_SDK_PIN 10.0.403 with a generated global.json rollForward disable. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+      "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+      "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+    ],
+    "dependencies": {
+      "allow_new_dependencies": false,
+      "allowed_packages": [],
+      "forbidden_packages": []
+    },
+    "file_operations": {
+      "allow_creation": true,
+      "allow_modification": true,
+      "allow_deletion": false,
+      "restricted_paths": [
+        ".env",
+        ".claude/",
+        "linkedin-media/",
+        "tools/showcase-screenshots/",
+        "src/FitEdu.Web/packages.lock.json"
+      ]
+    },
+    "repository_rules": [
+      "Preserve existing functionality and public contracts unless explicitly instructed otherwise.",
+      "Preserve all pre-existing uncommitted changes.",
+      "Do not overwrite unrelated user changes.",
+      "Follow existing architecture and coding conventions.",
+      "Avoid unrelated refactoring and modifications.",
+      "Do not weaken, remove, or modify tests merely to make validation pass."
+    ],
+    "additional": [
+      "Ask before every push (each OK covers one push); no AI attribution in commits.",
+      "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+      "Assets: CC0, public domain or own work only.",
+      "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+      "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the handoffs folder.",
+      "Reports plain and short; judgement calls as numbered yes/no questions.",
+      "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working."
+    ]
+  },
+  "implementation": {
+    "guidance": [],
+    "rules": [
+      "Inspect the existing implementation before modifying files.",
+      "Prefer existing abstractions, components, and dependencies.",
+      "Implement the smallest complete change satisfying all requirements.",
+      "Follow existing error-handling, asynchronous programming, and dependency-injection conventions where applicable.",
+      "Avoid speculative functionality and unsupported assumptions.",
+      "Avoid unnecessary abstractions and complexity.",
+      "Keep changes directly related to the task objective."
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005"
+      ],
+      "description": "PIECES.md complete; the coverage script shows every tracked file in src/ and tests/ assigned exactly once.",
+      "verification_method": "automated_test"
+    },
+    {
+      "id": "AC-002",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005"
+      ],
+      "description": "FE-PIECE-01..NN and FE-PIECE-FINAL imported; tasks.mjs check ok; FE-AUD-21..45 and FE-EMAIL-01 rows carry the piece they moved to.",
+      "verification_method": "command"
+    },
+    {
+      "id": "AC-003",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005"
+      ],
+      "description": "Opus reviewer PASS on the inventory (nothing missed, no overlap, sensible split).",
+      "verification_method": "review"
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "node tools/tasks.mjs check",
+        "purpose": "Task rows valid",
+        "required": true
+      },
+      {
+        "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn",
+        "purpose": "Format/style gate",
+        "required": true
+      },
+      {
+        "command": "dotnet build FitEdu.sln",
+        "purpose": "Build must have 0 warnings",
+        "required": true
+      },
+      {
+        "command": "dotnet test FitEdu.sln",
+        "purpose": "All test projects (2026-10-18 counts: Domain 208, Application 563, Infrastructure 274, Web 1046)",
+        "required": true
+      }
+    ],
+    "checks": [
+      "Verify every functional requirement.",
+      "Verify every applicable non-functional requirement.",
+      "Verify all applicable business rules.",
+      "Verify every acceptance criterion.",
+      "Run relevant existing and newly added tests.",
+      "Verify that existing behavior has not regressed.",
+      "Inspect the final Git diff for unrelated modifications."
+    ],
+    "existing_test_failures": "Identify pre-existing failures separately from failures introduced by the implementation. Never conceal, ignore, or weaken failing tests.",
+    "unavailable_checks": "Report every required check that cannot be executed and explain why.",
+    "expected_result": "all_required_checks_pass"
+  },
+  "execution": {
+    "workflow": [
+      {
+        "step": "inspect",
+        "action": "Inspect repository structure, Git status, relevant files, project configuration, existing implementation, and tests."
+      },
+      {
+        "step": "analyze",
+        "action": "Identify requirements, business rules, dependencies, constraints, and potential edge cases."
+      },
+      {
+        "step": "plan",
+        "action": "Determine the smallest implementation satisfying the objective and acceptance criteria."
+      },
+      {
+        "step": "implement",
+        "action": "Implement the required changes while respecting repository conventions and scope boundaries."
+      },
+      {
+        "step": "test",
+        "action": "Add or update relevant tests and execute required validation commands."
+      },
+      {
+        "step": "verify",
+        "action": "Verify acceptance criteria, inspect the final diff, and distinguish new failures from pre-existing failures."
+      },
+      {
+        "step": "report",
+        "action": "Produce the required structured execution report with verification evidence."
+      }
+    ],
+    "failure_handling": {
+      "ambiguity_policy": "Use explicit requirements and repository evidence. Do not invent requirements. Report unresolved material ambiguities that prevent correct implementation.",
+      "preserve_existing_changes": true,
+      "inspect_errors_before_retrying": true,
+      "do_not_silently_skip_failed_checks": true,
+      "stop_on_unrecoverable_errors": true,
+      "stop_on_unavoidable_scope_violations": true,
+      "report_blockers": true,
+      "retry_policy": {
+        "max_attempts": 3,
+        "require_error_analysis_before_retry": true,
+        "prevent_identical_retries": true,
+        "preserve_attempt_history": true
+      }
+    }
+  },
+  "output": {
+    "format": "json",
+    "required_fields": {
+      "status": "completed",
+      "summary": "{{implementation_summary}}",
+      "modified_files": [
+        {
+          "path": "{{modified_file_path}}",
+          "change": "{{file_change_description}}"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion_id": "AC-001",
+          "status": "not_verified",
+          "evidence": "{{verification_evidence}}"
+        }
+      ],
+      "validation_results": [
+        {
+          "command": "{{executed_command}}",
+          "status": "not_executed",
+          "exit_code": null,
+          "details": "{{execution_details}}"
+        }
+      ],
+      "unresolved_issues": [
+        "{{unresolved_issue}}"
+      ],
+      "human_intervention": {
+        "required": false,
+        "reason": null,
+        "action_required": null,
+        "resume_condition": null
+      },
+      "execution_metadata": {
+        "attempt_count": 0,
+        "started_at": null,
+        "completed_at": null,
+        "base_commit": null,
+        "completion_commit": null,
+        "branch": null
+      }
+    },
+    "reporting_rules": [
+      "Return valid JSON without additional Markdown formatting.",
+      "Report only changes and results supported by actual execution evidence.",
+      "Never claim that a command, build, or test succeeded unless it was executed successfully.",
+      "Distinguish completed, blocked, and failed execution.",
+      "Report every failed or unexecuted required validation.",
+      "Identify pre-existing failures separately from implementation failures.",
+      "Include evidence for every acceptance criterion.",
+      "Do not omit unresolved issues.",
+      "Do not claim completion when mandatory acceptance criteria remain unsatisfied.",
+      "Update execution tracking using actual execution events.",
+      "Preserve execution evidence across retries and resumptions.",
+      "Never fabricate Git commits, timestamps, test results, or modified files.",
+      "Identify human intervention requirements explicitly.",
+      "Return null for unavailable metadata rather than inventing values."
+    ],
+    "status_definitions": {
+      "completed": "All mandatory requirements and acceptance criteria are satisfied, and all required validation checks pass.",
+      "blocked": "Execution cannot be completed because of an unresolved essential ambiguity, unavailable dependency, external blocker, or required human intervention.",
+      "failed": "Implementation or required validation failed and the task cannot be considered complete."
+    }
+  }
+}

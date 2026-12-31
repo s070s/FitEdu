@@ -1,0 +1,34 @@
+# FE-PIECE-08 audit (Opus, EduFit 00ff8d8): 1 High, 10 Medium, 16 Low, 1 Info; COMP-5, COMP-7, COMP-8, P07-19 open
+Skipped avatar-upload lines that FE-PIECE-05 changes (ProfileService.cs:53-78, Profile.razor:83-93, Profile.razor.cs:198-238). Full text: agent abeeec23ecc628228 output.
+
+- P08-1 High GDPR erasure (= P06-2): AdminUserService.cs:255-267,286-288 certificate PDFs (PdfPath/PdfPathEl, member name) stay on disk; LegalRes.resx:98, ProfileRes.resx:142 say removed. Fix: collect paths, delete after DeleteAsync success, log-don't-fail like DeleteAvatarFileAsync. Red: fake IFileStorage gets both. (lands in whichever of 06/08 first)
+- P08-2 Medium: ProfileService.cs:98-102, Profile.razor.cs:342-348 password change rotates stamp → next API 401 + sign-out while page says success; no refresh-token revoke / CloseAll (cf AdminUserService.cs:447-448). Fix: revoke + CloseAll, then re-issue cookie (/auth/complete ticket) or logout to /login with message.
+- P08-3 Medium GDPR access: export (ProfileService.cs:105-162, ProfileDtos.cs:54-61) lacks lesson completions, CourseReviews, SessionRegistrations, UserSubscriptions, call participation, Notifications, LastSeenAt, avatar; titles EN only (:129,137,143). Fix sections + PreferredLanguage titles; ProfileController.cs:112-116, DownloadMyDataDescription EN/EL.
+- P08-4 Medium (= P07-19): ProfileService.cs:136-137, ProfileDtos.cs:85-90 AnswersJson/SummaryJson raw escaped strings keyed by q-ids → resolve against SchemaJson into [{question, answer}] in member's language.
+- P08-5 Medium rectification: Profile.razor:138-142, .cs:268-272 name/DOB read-only but re-sent (reverts admin edits); no email change; LegalRes.resx:104 promises. Fix inputs (P08-6 validation); email change = owner decision (lead decides: state contact route).
+- P08-6 Medium: PUT /api/profile (ProfileService.cs:40, ProfileDtos.cs:32) stores any DOB (null, future, <15) bypassing AuthApiService.cs:121-143. Shared age rule (RegisterRequestDto.MinimumSignUpAge), refuse null.
+- P08-7 Medium: impersonating admin sees export + change password (Profile.razor:148-181 outside !_isImpersonating :185); no endpoint checks ImpersonatedByClaim (ProfileController.cs:88-127); DELETE works, logged "erased by owner" (AdminUserService.cs:34,290-291). Fix: 403 filter/policy on export, delete, change-password; hide UI. (shared with P09-3)
+- P08-8 Medium: DELETE profile (ProfileController.cs:102-110, Profile.razor.cs:374-380) one click, no re-auth → CurrentPassword body + CheckPasswordAsync + modal field.
+- P08-9 Medium: ProfileConsumer.cs:41-42 bool only; Profile.razor.cs:351 shows "check current password" for rule failures → ApiActionResult + Identity descriptions.
+- P08-10 Medium (owner decision): LegalRes.resx:116,:164 "public channels in footer" = bare instagram/youtube homepages (appsettings.json:51-53, SiteFooter.razor:66-67); no controller identity/contact. Needs owner name + contact; lead: config keys + render, text via owner.
+- P08-11 Medium: retention texts (LegalRes.resx:98, ProfileRes.resx:142, EL) say billing deleted; owner decided 5 years after FY, detached + stripped → update with FE-PIECE-06.
+- P08-12 Low COMP-7 (owner decision): explicit health consent + withdrawal claimed (LegalRes.resx:86,92,104; GlobalRes.resx:214); one GdprConsentGiven flag.
+- P08-13 Low (owner wording): privacy text omits LastSeenAt (CallHub.cs:123), notifications, AI coach data to Ollama (AssistantTools.cs:56-97), antiforgery cookie (LegalRes.resx:110, Program.cs:139), log retention, SMTP; bump LastUpdated (LegalRes.resx:62).
+- P08-14 Low: LegalRes.resx:134 implies minors with parental consent; code refuses <15 → text matches code.
+- P08-15 Low: Profile.razor.cs:297,:356 shows ex.Message; ProfilePageTests.cs:274-283 locks it → localized + log; invert test.
+- P08-16 Low: Profile.razor.cs:114,:192,:392 silent catches → LoggerMessage warnings.
+- P08-17 Low: PreferredLanguageSaver.cs:30-31 logs Identity descriptions (email) → codes (as AuthApiService.cs:525).
+- P08-18 Low: self-delete (AdminUserService.cs:270-296) no CloseAll (cf :448,:494).
+- P08-19 Low: ProfileDtos.cs:33 Status lacks [EnumDataType(typeof(UserStatus))].
+- P08-20 Low: Profile.razor.cs:136-137 "Programmes joined" counts enrolled among first 100 catalogue courses → server count.
+- P08-21 Low WCAG 4.1.3: Profile.razor:17,:197 no role=alert; message at :183 far from password form.
+- P08-22 Low WCAG 1.3.1: LegalDocument.razor.css:85 list-style none → role="list" on ol (LegalDocument.razor:27).
+- P08-23 Low L10n: ProfileRes.el.resx:136 DangerZone heading mismatch; "programme enrolments"/«εγγραφές» vs glossary (ProfileRes.resx:142,:157 + EL).
+- P08-24 Low: Profile.razor:18,:179,:199 bootstrap btn classes → btn-cta variants.
+- P08-25 Low dead: Profile.razor.css:126-130 dup of app.css:477-481; unused ProfileRes.CurrentStreak; ignored .Include before .Select ProfileService.cs:127,134,148.
+- P08-26 Low docs: ProfileDtos.cs:116 "UTC days" (site tz, ProfileService.cs:174,199); IProfileService.cs:7 summary.
+- P08-27 Low tests: password change success/wrong current; page delete flow; impersonation hiding; privacy/terms render.
+- P08-28 Info: ProfileController.cs:126 export filename DateTime.UtcNow → SiteClock.Today(timeProvider).
+- DP cert decision: legal texts make no encryption claim; no change.
+- Folded: COMP-5 open (no sweeper for chat/call/assessment/notification; LegalRes.resx:98); COMP-7 open (P08-12); COMP-8 open Info (no RoPA; 29-audit inventory misses CourseReviews, SessionRegistrations, Notifications, UserSubscriptions, PreferredLanguage, Goal, DisplayName, LastSeenAt, cert PDFs, avatar, log user ids); P07-19 open (P08-4).
+- Browser: /profile student (all sections, delete modal, alerts, Download my data downloads JSON not router 404); /profile impersonating; /privacy, /terms (long EL h1, numbered headings, footer); / Home stat tiles (/api/profile/training-stats). 390/768/1280 EN+EL.

@@ -1,0 +1,561 @@
+{
+  "schema_version": "2.0",
+  "task_id": "FE-PIECE-17",
+  "tracking": {
+    "project_id": "FitEdu",
+    "execution_order": 357,
+    "status": "todo",
+    "owner_required": false,
+    "depends_on": [
+      "FE-INV-01"
+    ],
+    "blocked_by": [],
+    "human_intervention": {
+      "required": false,
+      "reason": null,
+      "action_required": null,
+      "resume_condition": null
+    },
+    "execution_history": {
+      "attempt_count": 0,
+      "max_attempts": 3,
+      "last_attempt_at": null,
+      "last_error": null,
+      "resume_note": null
+    },
+    "git": {
+      "base_commit": null,
+      "completion_commit": null,
+      "branch": null
+    },
+    "timestamps": {
+      "created_at": "2026-11-15T20:38:02Z",
+      "updated_at": "2026-11-15T20:38:02Z",
+      "completed_at": null
+    },
+    "done_date": null,
+    "done_commit": null
+  },
+  "task": {
+    "title": "Audit and fix: Landing page and member dashboard",
+    "objective": "Thorough audit of Landing page and member dashboard and fix every finding (Critical, High, Medium, Low, Info) at the root.",
+    "source": {
+      "type": "user_request",
+      "reference": "chat 2026-11-15 21:28; inventory FE-INV-01"
+    }
+  },
+  "context": {
+    "repository_root": "C:\\Users\\GS\\Desktop\\Dev\\EduFit",
+    "target_projects": [
+      "src/FitEdu.Domain/FitEdu.Domain.csproj",
+      "src/FitEdu.Application/FitEdu.Application.csproj",
+      "src/FitEdu.Infrastructure/FitEdu.Infrastructure.csproj",
+      "src/FitEdu.Shared/FitEdu.Shared.csproj",
+      "src/FitEdu.Web/FitEdu.Web.csproj"
+    ],
+    "target_frameworks": [
+      ".NET 10 (Blazor Server SSR + loopback Web API)"
+    ],
+    "sdk_version": "10.0.405",
+    "background": "Landing page and member dashboard. Risk class: high-traffic. About 1,279 production lines; 556 test lines assigned with it. Inventory: .claude/project/FitEdu/docs/audits/PIECES.md (file list in piece-files.json under FE-PIECE-17).\nPieces in this task:\n- Landing page and member dashboard: Anonymous marketing home (hero, stats, blog, stories) and the signed-in dashboard (next lesson, stats, recommendations). Surface: @page /; API /api/landing.\nNo FE-AUD/FE-EMAIL finding is folded into this piece.",
+    "relevant_files": [
+      {
+        "path": "src/FitEdu.Application/ApiInterfaces/ILandingService.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Application/ApiServices/LandingService.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Application/DTOs/Landing/LandingOverviewDto.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Shared/Resources/HomeRes.Designer.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Shared/Resources/HomeRes.el.resx",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Shared/Resources/HomeRes.resx",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Consumers/ILandingConsumer.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Consumers/LandingConsumer.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Controllers/LandingController.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Pages/Home.razor",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Pages/Home.razor.cs",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "src/FitEdu.Web/Pages/Home.razor.css",
+        "purpose": "Landing page and member dashboard"
+      },
+      {
+        "path": "tests/FitEdu.Application.Tests/LandingServiceTests.cs",
+        "purpose": "Test for Landing page and member dashboard"
+      },
+      {
+        "path": "tests/FitEdu.Web.Tests/HomeDashboardTests.cs",
+        "purpose": "Test for Landing page and member dashboard"
+      },
+      {
+        "path": "tests/FitEdu.Web.Tests/HomeLandingTests.cs",
+        "purpose": "Test for Landing page and member dashboard"
+      },
+      {
+        "path": "tests/FitEdu.Web.Tests/LandingControllerTests.cs",
+        "purpose": "Test for Landing page and member dashboard"
+      }
+    ],
+    "existing_components": []
+  },
+  "requirements": {
+    "functional": [
+      {
+        "id": "FR-001",
+        "description": "Review correctness and edge cases: wrong results, off-by-one, null and empty input, time zones, culture differences."
+      },
+      {
+        "id": "FR-002",
+        "description": "Review crashes, hangs and data loss: unhandled exceptions, unbounded loops or waits, missing timeouts, partial writes."
+      },
+      {
+        "id": "FR-003",
+        "description": "Review security: authorization on every endpoint, page and hub method; input validation; CSRF/antiforgery; XSS including MarkupString; injection; secrets; file upload limits."
+      },
+      {
+        "id": "FR-004",
+        "description": "Review privacy/GDPR: personal data exposure, logging of personal data, retention."
+      },
+      {
+        "id": "FR-005",
+        "description": "Review performance: queries, N+1, missing indexes, allocations, render cost."
+      },
+      {
+        "id": "FR-006",
+        "description": "Review concurrency and lifetimes: DbContext, circuits, disposables, timers, singleton state."
+      },
+      {
+        "id": "FR-007",
+        "description": "Review error handling and logging: failures are surfaced to the user and logged once, with no swallowed exceptions."
+      },
+      {
+        "id": "FR-008",
+        "description": "Check localization EN/EL parity: every user-facing string has .resx, .el.resx and Designer.cs entries and follows docs/LANGUAGE-GLOSSARY.md."
+      },
+      {
+        "id": "FR-009",
+        "description": "Check accessibility to WCAG 2.2 AA: names, roles, focus order, keyboard use, contrast, reduced motion."
+      },
+      {
+        "id": "FR-010",
+        "description": "Browser check of the piece's pages at 390, 768 and 1280 px in EN and EL, no overflow or console errors."
+      },
+      {
+        "id": "FR-011",
+        "description": "Check UI/UX consistency with the design tokens and shared components."
+      },
+      {
+        "id": "FR-012",
+        "description": "Review test health: missing coverage for behaviour, false-green tests, flaky tests; add a red-then-green test for each behaviour fix."
+      },
+      {
+        "id": "FR-013",
+        "description": "Remove dead code and duplication in the files of this piece."
+      },
+      {
+        "id": "FR-014",
+        "description": "Fix docs drift: README, docs/ and code comments describe what the code now does."
+      },
+      {
+        "id": "FR-015",
+        "description": "Re-check each folded finding against current master first. A finding already gone is closed in the audit note with the commit that removed it. Resolved findings are removed from (or marked resolved in) the source report, and 00-INDEX.md counts are updated."
+      },
+      {
+        "id": "FR-016",
+        "description": "A fix that adds a migration runs `pwsh -NoProfile -File tools/check.ps1 -Migrations`."
+      },
+      {
+        "id": "FR-017",
+        "description": "A file added, moved or renamed is updated in piece-files.json, PIECES.md and the affected tasks' file lists in the same change; check-coverage.mjs passes."
+      }
+    ],
+    "non_functional": [
+      {
+        "id": "NFR-001",
+        "category": "maintainability",
+        "description": "Every finding fixed at the root with a red-then-green test where behaviour changes, or recorded in the piece's audit note with the reason when it cannot be fixed (owner decision, external service).",
+        "target": null,
+        "verification_method": "review"
+      }
+    ],
+    "business_rules": [
+      {
+        "id": "BR-001",
+        "description": "Behaviour stays unchanged unless a finding says otherwise."
+      },
+      {
+        "id": "BR-002",
+        "description": "BIZ-3 (real payments, blocked on a live Stripe account), MAINT-2 and MAINT-3 (Effort-M structural refactors) and the Redis/architecture cluster ARCH-1, PERF-1, SCALE-1/2/3 AVAIL-4 and OBS-2 (no metrics/tracing) ('Accepted since audit' banners in reports 21/34/35/36/38) stay accepted by the owner. Record them, do not fix them, and they do not count against the C/H/M gate. (Source: FE-AUD-25 BR-002 and plans 00-INDEX.md.)"
+      }
+    ]
+  },
+  "constraints": {
+    "scope": {
+      "in_scope": [
+        "Thorough audit of Landing page and member dashboard and fix every finding (Critical, High, Medium, Low, Info) at the root."
+      ],
+      "out_of_scope": []
+    },
+    "technical": [
+      "Match existing code 100%; files are CRLF in the working tree. Edit with the Edit tool or CRLF-safe node scripts, never sed -i.",
+      "Each resx key needs three edits: .resx, .el.resx and the hand-edited Designer.cs. All EN/EL copy follows docs/LANGUAGE-GLOSSARY.md.",
+      "Keep the build warning-free: tools/check.ps1 builds with -warnaserror (no GitHub Actions; every check runs locally).",
+      "SDK pin and lock file move together: src/FitEdu.Web/packages.lock.json holds an SDK-supplied entry; tools/check.ps1 pins SDK 10.0.405 and its locked-mode restore fails on a different SDK. A different local SDK rewrites the lock; never commit that alone (bump pin + lock in one commit, or ask the owner to undo it).",
+      "Never run the app from a shell; use the preview tool with .claude/launch.json config fitedu-main (port 5090) and wait for /health/live 200.",
+      "Every wwwroot image needs a row in docs/assets/asset-manifest.json (AssetManifestTests)."
+    ],
+    "dependencies": {
+      "allow_new_dependencies": false,
+      "allowed_packages": [],
+      "forbidden_packages": []
+    },
+    "file_operations": {
+      "allow_creation": true,
+      "allow_modification": true,
+      "allow_deletion": true,
+      "restricted_paths": [
+        ".env",
+        ".claude/settings.local.json",
+        ".claude/worktrees/",
+        "linkedin-media/",
+        "tools/showcase-screenshots/",
+        "docs/assets/screenshots/",
+        "src/FitEdu.Web/packages.lock.json"
+      ]
+    },
+    "repository_rules": [
+      "Preserve existing functionality and public contracts unless explicitly instructed otherwise.",
+      "Preserve all pre-existing uncommitted changes.",
+      "Do not overwrite unrelated user changes.",
+      "Follow existing architecture and coding conventions.",
+      "Avoid unrelated refactoring and modifications.",
+      "Do not weaken, remove, or modify tests merely to make validation pass."
+    ],
+    "additional": [
+      "Ask before every push (each OK covers one push); no AI attribution in commits.",
+      "Ask before any download (one batched table) and before changing Assistant:ChatModel.",
+      "Assets: CC0, public domain or own work only.",
+      "Never print passwords (.claude/launch.json and .env hold dev ones); never commit .env or linkedin-media/.",
+      "The repo is public: the repo-side CLAUDE.md may only hold a one-line pointer; project knowledge lives in the .claude/project folder.",
+      "Reports plain and short; judgement calls as numbered yes/no questions.",
+      "Owner pacing rule: work continuously; at 60% of weekly usage stop at a clean boundary commit and push only what is definitely 100% working.",
+      "Deletion only of dead files inside this task's own files."
+    ]
+  },
+  "implementation": {
+    "guidance": [],
+    "rules": [
+      "Inspect the existing implementation before modifying files.",
+      "Prefer existing abstractions, components, and dependencies.",
+      "Implement the smallest complete change satisfying all requirements.",
+      "Follow existing error-handling, asynchronous programming, and dependency-injection conventions where applicable.",
+      "Avoid speculative functionality and unsupported assumptions.",
+      "Avoid unnecessary abstractions and complexity.",
+      "Keep changes directly related to the task objective."
+    ]
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-001",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017"
+      ],
+      "description": "Every finding of every severity (Critical, High, Medium, Low, Info) is fixed, or recorded with an owner-decision or external-blocker reason; zero open Critical/High/Medium.",
+      "verification_method": "review"
+    },
+    {
+      "id": "AC-002",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017"
+      ],
+      "description": "Audit note .claude/project/FitEdu/docs/audits/FE-PIECE-17.md lists every finding with severity, file:line, fix commit or reason; zero open Critical/High/Medium.",
+      "verification_method": "review"
+    },
+    {
+      "id": "AC-003",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017"
+      ],
+      "description": "tools/check.ps1 passes.",
+      "verification_method": "automated_test"
+    },
+    {
+      "id": "AC-004",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017"
+      ],
+      "description": "Browser check of the piece's pages at 390, 768 and 1280 px in EN and EL, no overflow or console errors.",
+      "verification_method": "manual_verification"
+    },
+    {
+      "id": "AC-005",
+      "requirement_ids": [
+        "FR-001",
+        "FR-002",
+        "FR-003",
+        "FR-004",
+        "FR-005",
+        "FR-006",
+        "FR-007",
+        "FR-008",
+        "FR-009",
+        "FR-010",
+        "FR-011",
+        "FR-012",
+        "FR-013",
+        "FR-014",
+        "FR-015",
+        "FR-016",
+        "FR-017"
+      ],
+      "description": "Opus reviewer PASS.",
+      "verification_method": "review"
+    }
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "pwsh -NoProfile -File tools/check.ps1",
+        "purpose": "Full local gate",
+        "required": true
+      },
+      {
+        "command": "node .claude/project/FitEdu/docs/audits/check-coverage.mjs",
+        "purpose": "Every tracked file is assigned to exactly one piece",
+        "required": true
+      },
+      {
+        "command": "dotnet format style FitEdu.sln --verify-no-changes --severity warn",
+        "purpose": "Format/style gate",
+        "required": true
+      },
+      {
+        "command": "dotnet build FitEdu.sln",
+        "purpose": "Build must have 0 warnings",
+        "required": true
+      },
+      {
+        "command": "dotnet test FitEdu.sln",
+        "purpose": "All test projects",
+        "required": true
+      }
+    ],
+    "checks": [
+      "Verify every functional requirement.",
+      "Verify every applicable non-functional requirement.",
+      "Verify all applicable business rules.",
+      "Verify every acceptance criterion.",
+      "Run relevant existing and newly added tests.",
+      "Verify that existing behavior has not regressed.",
+      "Inspect the final Git diff for unrelated modifications."
+    ],
+    "existing_test_failures": "Identify pre-existing failures separately from failures introduced by the implementation. Never conceal, ignore, or weaken failing tests.",
+    "unavailable_checks": "Report every required check that cannot be executed and explain why.",
+    "expected_result": "all_required_checks_pass"
+  },
+  "execution": {
+    "workflow": [
+      {
+        "step": "inspect",
+        "action": "Inspect repository structure, Git status, relevant files, project configuration, existing implementation, and tests."
+      },
+      {
+        "step": "analyze",
+        "action": "Identify requirements, business rules, dependencies, constraints, and potential edge cases."
+      },
+      {
+        "step": "plan",
+        "action": "Determine the smallest implementation satisfying the objective and acceptance criteria."
+      },
+      {
+        "step": "implement",
+        "action": "Implement the required changes while respecting repository conventions and scope boundaries."
+      },
+      {
+        "step": "test",
+        "action": "Add or update relevant tests and execute required validation commands."
+      },
+      {
+        "step": "verify",
+        "action": "Verify acceptance criteria, inspect the final diff, and distinguish new failures from pre-existing failures."
+      },
+      {
+        "step": "report",
+        "action": "Produce the required structured execution report with verification evidence."
+      }
+    ],
+    "failure_handling": {
+      "ambiguity_policy": "Use explicit requirements and repository evidence. Do not invent requirements. Report unresolved material ambiguities that prevent correct implementation.",
+      "preserve_existing_changes": true,
+      "inspect_errors_before_retrying": true,
+      "do_not_silently_skip_failed_checks": true,
+      "stop_on_unrecoverable_errors": true,
+      "stop_on_unavoidable_scope_violations": true,
+      "report_blockers": true,
+      "retry_policy": {
+        "max_attempts": 3,
+        "require_error_analysis_before_retry": true,
+        "prevent_identical_retries": true,
+        "preserve_attempt_history": true
+      }
+    }
+  },
+  "output": {
+    "format": "json",
+    "required_fields": {
+      "status": "completed",
+      "summary": "{{implementation_summary}}",
+      "modified_files": [
+        {
+          "path": "{{modified_file_path}}",
+          "change": "{{file_change_description}}"
+        }
+      ],
+      "acceptance_criteria_results": [
+        {
+          "criterion_id": "AC-001",
+          "status": "not_verified",
+          "evidence": "{{verification_evidence}}"
+        }
+      ],
+      "validation_results": [
+        {
+          "command": "{{executed_command}}",
+          "status": "not_executed",
+          "exit_code": null,
+          "details": "{{execution_details}}"
+        }
+      ],
+      "unresolved_issues": [
+        "{{unresolved_issue}}"
+      ],
+      "human_intervention": {
+        "required": false,
+        "reason": null,
+        "action_required": null,
+        "resume_condition": null
+      },
+      "execution_metadata": {
+        "attempt_count": 0,
+        "started_at": null,
+        "completed_at": null,
+        "base_commit": null,
+        "completion_commit": null,
+        "branch": null
+      }
+    },
+    "reporting_rules": [
+      "Return valid JSON without additional Markdown formatting.",
+      "Report only changes and results supported by actual execution evidence.",
+      "Never claim that a command, build, or test succeeded unless it was executed successfully.",
+      "Distinguish completed, blocked, and failed execution.",
+      "Report every failed or unexecuted required validation.",
+      "Identify pre-existing failures separately from implementation failures.",
+      "Include evidence for every acceptance criterion.",
+      "Do not omit unresolved issues.",
+      "Do not claim completion when mandatory acceptance criteria remain unsatisfied.",
+      "Update execution tracking using actual execution events.",
+      "Preserve execution evidence across retries and resumptions.",
+      "Never fabricate Git commits, timestamps, test results, or modified files.",
+      "Identify human intervention requirements explicitly.",
+      "Return null for unavailable metadata rather than inventing values."
+    ],
+    "status_definitions": {
+      "completed": "All mandatory requirements and acceptance criteria are satisfied, and all required validation checks pass.",
+      "blocked": "Execution cannot be completed because of an unresolved essential ambiguity, unavailable dependency, external blocker, or required human intervention.",
+      "failed": "Implementation or required validation failed and the task cannot be considered complete."
+    }
+  }
+}

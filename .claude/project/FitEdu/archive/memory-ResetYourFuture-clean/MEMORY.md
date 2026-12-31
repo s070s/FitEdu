@@ -1,0 +1,4 @@
+- [FitEdu state](fitedu-fitness-transformation-state.md) — finished, public at github.com/s070s/FitEdu (master c55fb77, CI green); nothing pending
+- [FitEdu dev setup](fitedu-dev-setup.md) — run via launch.json fitedu-main, secrets in .env/user secrets, gates, CRLF/resx traps
+- [FitEdu asset policy](fitedu-asset-policy.md) — CC0/PD/own work only, manifest + guard test, raw downloads deleted 2026-10-15
+- [FitEdu owner preferences](fitedu-owner-preferences.md) — 60% weekly stop rule, plain numbered-question reports, ask before pushing
