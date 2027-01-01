@@ -1,0 +1,5 @@
+{
+  "packs": ["core", "dotnet", "aspnet", "web"],
+  "guides": ["databases/sql-server", "databases/sqlite", "command-line/powershell"],
+  "rules": ["powershell"]
+}
