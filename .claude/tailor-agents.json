@@ -1,5 +1,17 @@
 {
-  "packs": ["core", "dotnet", "aspnet", "web"],
-  "guides": ["databases/sql-server", "databases/sqlite", "command-line/powershell"],
-  "rules": ["powershell"]
+  "packs": [
+    "core",
+    "dotnet",
+    "aspnet",
+    "web",
+    "planning"
+  ],
+  "guides": [
+    "databases/sql-server",
+    "databases/sqlite",
+    "command-line/powershell"
+  ],
+  "rules": [
+    "powershell"
+  ]
 }
