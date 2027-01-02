@@ -204,6 +204,43 @@ public class PricingPageTests : BunitContext
     }
 
     [Fact]
+    public void Cancelled_CanRenewTheSamePlanWithoutASecondQuestion()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay(cancelledAt: new DateTime(2026, 4, 10)));
+        _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>()).Returns(
+            new ApiSaveResult<CheckoutSessionDto>(ApiActionResult.Success,
+                new CheckoutSessionDto("cs_test_1", "/subscription/success", "complete")));
+        var page = RenderSignedIn();
+
+        page.Find(".plan-current .btn-renew").Click();
+
+        _subscriptionConsumer.Received(1).CheckoutAsync(Arg.Any<Guid>());
+        page.FindAll(".btn-current").ShouldBeEmpty();
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/subscription/success");
+    }
+
+    [Fact]
+    public void RunningPlan_OffersNoRenewal()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+
+        var page = RenderSignedIn();
+
+        page.FindAll(".btn-renew").ShouldBeEmpty();
+        page.FindAll(".btn-current").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Impersonating_ACancelledPlan_OffersNoRenewal()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay(cancelledAt: new DateTime(2026, 4, 10)));
+
+        var page = RenderSignedIn(new Claim(UserClaimsBuilder.ImpersonatedByClaim, "admin-1"));
+
+        page.FindAll(".btn-renew").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void PaidPlan_OffersTheWayBackToFree()
     {
         _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());

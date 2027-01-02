@@ -100,6 +100,12 @@
                             {
                                 @* Nothing is offered while the member's own plan is not known. *@
                             }
+                            else if (isCurrent && CanRenew)
+                            {
+                                <button class="btn-plan btn-upgrade btn-renew" aria-describedby="plan-name-@plan.Id" @onclick="() => SelectPlan(plan)" disabled="@_processing">
+                                    @(_processingPlanId == plan.Id ? PricingRes.Processing : PricingRes.BtnRenew)
+                                </button>
+                            }
                             else if (isCurrent)
                             {
                                 <button class="btn-plan btn-current" aria-describedby="plan-name-@plan.Id" disabled>@PricingRes.BtnCurrentPlan</button>

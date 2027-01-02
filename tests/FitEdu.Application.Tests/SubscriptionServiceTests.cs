@@ -559,6 +559,21 @@ public class SubscriptionServiceTests
     }
 
     [Fact]
+    public async Task CreateCheckout_RenewedAfterCancelling_RunsOnAsNotCancelled()
+    {
+        var plan = Plan("Plus", SubscriptionTier.Plus, 9.99m);
+        var cancelled = ActiveSub(plan, Now.AddDays(10));
+        cancelled.CancelledAt = Now.AddDays(-1);
+        await using var db = await DbWithAsync(plan, cancelled);
+
+        await NewService(db, timeProvider: new FixedTimeProvider(Now)).CreateCheckoutSessionAsync(UserId, plan.Id);
+
+        var running = await db.UserSubscriptions.SingleAsync(s => s.IsActive);
+        running.CancelledAt.ShouldBeNull();
+        running.ExpiresAt.ShouldBe(Now.AddDays(10).AddMonths(1));
+    }
+
+    [Fact]
     public async Task CreateCheckout_AfterThePlanEndedButBeforeTheSweep_IsAPurchaseFromToday()
     {
         var plan = Plan("Plus", SubscriptionTier.Plus, 9.99m);

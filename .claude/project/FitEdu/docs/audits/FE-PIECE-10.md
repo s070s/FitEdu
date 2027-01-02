@@ -19,7 +19,7 @@
 | P10-9 | Low | Fixed: "Processing…" shows on the clicked plan only; a checkout failure gets the focus |
 | P10-10 | Low | Fixed: the plan buttons are described by their plan's name; the two plain column headers have a scope |
 | P10-11 | Info | Fixed: no status call for visitors; "…" only on a shortened reference; three unused texts, one unused text of the success page and an unused parameter removed |
-| P10-12 | Low | Owner decision: a member who cancelled cannot renew from a page before the plan ends (the API can do it) |
+| P10-12 | Low | Fixed (owner 2027-01-02): /pricing offers "Renew plan" on a cancelled plan that has not ended; added after the review, so not reviewed by it |
 | P10-13 | Info | Recorded: "Active since" shows today for a member with no subscription row (the status is the backend's, FE-PIECE-09) |
 | UX-16 | Info | Closed, see above |
 | R10-1 to R10-6 | Low | Fixed (review): no paging while rows load; a failed sort or page is reported by the table and the headers show the shown order; a second confirm or cancel click does nothing; focus after a refused cancel; asking before an upgrade too |

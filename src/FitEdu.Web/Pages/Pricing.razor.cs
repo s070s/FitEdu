@@ -76,6 +76,11 @@ public partial class Pricing
     private bool IsStatusUnknown => _isSignedIn && _currentStatus is null;
 
     /// <summary>
+    /// A cancelled plan can be bought again before it ends: a period is added and the cancellation is undone.
+    /// </summary>
+    private bool CanRenew => !_isImpersonating && _currentStatus is { CancelledAt: not null };
+
+    /// <summary>
     /// Another paid plan replaces the running one at once and its remaining time is not credited,
     /// so the member confirms it first.
     /// </summary>

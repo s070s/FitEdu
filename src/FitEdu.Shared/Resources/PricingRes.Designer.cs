@@ -430,6 +430,15 @@ namespace FitEdu.Shared.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Renew plan
+        /// </summary>
+        public static string BtnRenew {
+            get {
+                return ResourceManager.GetString("BtnRenew", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Couldn't load your current plan. Please try again.
         /// </summary>
         public static string FailedToLoadStatus {

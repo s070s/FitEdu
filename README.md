@@ -737,7 +737,7 @@ Every admin action on a member account is recorded in the `AdminAuditEntries` ta
 
 - **No real payments yet:** with `Payment:MockEnabled` in Development, checkout assigns the plan at once and marks its billing record `[MOCK]`. Everywhere else checkout answers `503`, and the Stripe webhook verifies signatures but does not process events.
 - **Changing plan:** renewing the same plan early adds a period to the running one. Switching to another plan starts a new period at once, with no credit for the rest of the old one; before one paid plan replaces another the pricing page asks first. No plan renews by itself: it ends at the end of its period.
-- **Cancelling:** the plan stays active until the end of its period. `SubscriptionExpirySweeper` runs every 15 minutes, moves ended subscriptions to Free, records it in the billing history and notifies the member; access already stops at the end date, before the sweep.
+- **Cancelling:** the plan stays active until the end of its period, and until then the pricing page offers "Renew plan", which adds a period and undoes the cancellation. `SubscriptionExpirySweeper` runs every 15 minutes, moves ended subscriptions to Free, records it in the billing history and notifies the member; access already stops at the end date, before the sweep.
 - **Where the plans are set:** `SubscriptionPlanSeeder`, applied at every start (see [Quickstart](#quickstart)).
 
 ## Billing records and data retention

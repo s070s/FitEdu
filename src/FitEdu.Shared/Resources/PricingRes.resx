@@ -174,4 +174,7 @@
 	<data name="SwitchConfirm" xml:space="preserve">
 		<value>Switch plan</value>
 	</data>
+	<data name="BtnRenew" xml:space="preserve">
+		<value>Renew plan</value>
+	</data>
 </root>
