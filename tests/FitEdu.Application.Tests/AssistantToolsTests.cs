@@ -155,7 +155,8 @@ public class AssistantToolsTests : IClassFixture<RealExerciseLibraryDatabase>
             UserId = UserId,
             SubscriptionPlanId = plan.Id,
             IsActive = true,
-            ExpiresAt = new DateTime(2026, 12, 31)
+            // Far ahead: the tools use the real clock, and a plan past its end does not count.
+            ExpiresAt = new DateTime(2999, 12, 31)
         });
         await db.SaveChangesAsync();
 
@@ -164,7 +165,7 @@ public class AssistantToolsTests : IClassFixture<RealExerciseLibraryDatabase>
 
         subscribed.Plan.ShouldBe("Pro Monthly");
         subscribed.Tier.ShouldBe("Pro");
-        subscribed.ExpiresOn.ShouldBe("2026-12-31");
+        subscribed.ExpiresOn.ShouldBe("2999-12-31");
         free.Plan.ShouldBe("Free");
         free.ExpiresOn.ShouldBeNull();
     }
