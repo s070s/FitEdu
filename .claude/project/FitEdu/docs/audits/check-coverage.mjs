@@ -13,8 +13,8 @@ const pieceFilesPath = process.argv[2] ?? process.env.PIECE_FILES ?? path.join(h
 const repo = process.argv[3] ?? 'C:/Users/GS/Desktop/Dev/EduFit';
 const assignment = JSON.parse(fs.readFileSync(pieceFilesPath, 'utf8'));
 
-// Owner-restricted folders are never inventoried or assigned.
-const RESTRICTED_FOLDERS = ['linkedin-media/', 'tools/showcase-screenshots/', 'docs/assets/screenshots/'];
+// Owner-restricted folders and the agent set-up (with the project records) are never inventoried or assigned.
+const RESTRICTED_FOLDERS = ['linkedin-media/', 'tools/showcase-screenshots/', 'docs/assets/screenshots/', '.claude/', '.agents/', '.mcp.json'];
 const isRestricted = file => RESTRICTED_FOLDERS.some(folder => file.startsWith(folder));
 
 const tracked = execFileSync('git', ['-C', repo, 'ls-files'], { maxBuffer: 1 << 27 })
