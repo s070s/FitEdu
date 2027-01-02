@@ -21,7 +21,10 @@ public partial class Pricing
     private UserSubscriptionStatusDto? _currentStatus;
     private bool _loading = true;
     private bool _processing;
+    private bool _isSignedIn;
     private bool _isImpersonating;
+    private Guid? _processingPlanId;
+    private SubscriptionPlanDto? _switchTarget;
     private bool _focusMessage;
     private ElementReference _messageElement;
     private bool _showCancelConfirm;
@@ -69,10 +72,20 @@ public partial class Pricing
         };
     }
 
-    /// <summary>The cancel button is gone after a cancellation, so the keyboard focus moves to the message.</summary>
+    /// <summary>A signed-in member whose own plan could not be loaded.</summary>
+    private bool IsStatusUnknown => _isSignedIn && _currentStatus is null;
+
+    /// <summary>A cheaper paid plan replaces the running one at once, so the member confirms it first.</summary>
+    private bool IsLowerPaidPlan(SubscriptionPlanDto plan) =>
+        _currentStatus is not null && plan.Tier > SubscriptionTier.Free && plan.Tier < _currentStatus.Tier;
+
+    /// <summary>
+    /// The message sits under the plan cards, and the cancel button is gone after a cancellation, so the
+    /// keyboard focus (and with it the view) moves to the message.
+    /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_focusMessage || _showCancelConfirm || _actionMessage is null)
+        if (!_focusMessage || _showCancelConfirm || _switchTarget is not null || _actionMessage is null)
             return;
         _focusMessage = false;
         await _messageElement.FocusAsync();
@@ -80,14 +93,23 @@ public partial class Pricing
 
     protected override async Task OnInitializedAsync()
     {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        _isSignedIn = state.User.Identity?.IsAuthenticated == true;
+        _isImpersonating = state.User.HasClaim(claim => claim.Type == UserClaimsBuilder.ImpersonatedByClaim);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
         try
         {
-            var state = await AuthStateProvider.GetAuthenticationStateAsync();
-            _isImpersonating = state.User.HasClaim(claim => claim.Type == UserClaimsBuilder.ImpersonatedByClaim);
             _plans = await SubscriptionService.GetPlansAsync(CurrentLang);
             if (_plans.Count == 0) // the client answers an empty list when the API could not be reached
                 _error = PricingRes.FailedToLoadPlans;
-            _currentStatus = await SubscriptionService.GetStatusAsync();
+            if (_isSignedIn)
+                _currentStatus = await SubscriptionService.GetStatusAsync();
         }
         catch (Exception ex)
         {
@@ -100,9 +122,33 @@ public partial class Pricing
         }
     }
 
+    private Task SelectPlan(SubscriptionPlanDto plan)
+    {
+        if (!IsLowerPaidPlan(plan))
+            return Checkout(plan.Id);
+
+        _switchTarget = plan;
+        return Task.CompletedTask;
+    }
+
+    private async Task ConfirmSwitch()
+    {
+        if (_switchTarget is not { } plan)
+            return;
+
+        await Checkout(plan.Id);
+        _switchTarget = null;
+    }
+
+    private void CloseSwitchDialog() => _switchTarget = null;
+
     private async Task Checkout(Guid planId)
     {
+        if (_processing) // a second click that was already on its way
+            return;
+
         _processing = true;
+        _processingPlanId = planId;
         _actionSucceeded = false;
         _actionMessage = null;
         try
@@ -123,6 +169,8 @@ public partial class Pricing
         finally
         {
             _processing = false;
+            _processingPlanId = null;
+            _focusMessage = _actionMessage is not null;
         }
     }
 
@@ -147,7 +195,7 @@ public partial class Pricing
         {
             _processing = false;
             _showCancelConfirm = false;
-            _focusMessage = _actionSucceeded;
+            _focusMessage = true;
         }
     }
 

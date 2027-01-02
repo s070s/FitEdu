@@ -45,6 +45,11 @@
         color: var(--color-info);
     }
 
+.pricing-load-error {
+    margin-bottom: var(--space-4);
+    text-align: center;
+}
+
 .pricing-grid {
     display: grid;
     gap: var(--space-5);

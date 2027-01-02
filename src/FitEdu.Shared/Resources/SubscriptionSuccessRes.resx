@@ -57,9 +57,6 @@
 	<data name="LabelStarted" xml:space="preserve">
 		<value>Started:</value>
 	</data>
-	<data name="LabelRenews" xml:space="preserve">
-		<value>Renews:</value>
-	</data>
 	<data name="BtnBrowseCourses" xml:space="preserve">
 		<value>Browse programmes</value>
 	</data>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Security.Claims;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -159,6 +160,9 @@ public class PricingPageTests : BunitContext
         page.Find(".plan-featured .plan-badge").TextContent.ShouldContain(PricingRes.MostPopular);
     }
 
+    private static readonly UserSubscriptionStatusDto FreePlan =
+        new(SubscriptionTier.Free, "Free", new DateTime(2026, 4, 1), null, true, null);
+
     private static UserSubscriptionStatusDto ProUntilMay(DateTime? cancelledAt = null) =>
         new(SubscriptionTier.Pro, "Pro", new DateTime(2026, 4, 1), new DateTime(2026, 5, 1, 9, 0, 0, DateTimeKind.Utc), true, null, cancelledAt);
 
@@ -178,6 +182,7 @@ public class PricingPageTests : BunitContext
     {
         _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>()).Returns(
             new ApiSaveResult<CheckoutSessionDto>(ApiActionResult.Refused(HttpStatusCode.ServiceUnavailable, detail)));
+        _subscriptionConsumer.GetStatusAsync().Returns(FreePlan);
         var page = RenderSignedIn();
 
         page.Find(".btn-select, .btn-upgrade").Click();
@@ -224,6 +229,73 @@ public class PricingPageTests : BunitContext
         var page = Render<Pricing>();
 
         page.WaitForAssertion(() => page.Find("[role=alert]").TextContent.ShouldBe(PricingRes.FailedToLoadPlans));
+        page.FindAll(".btn-retry").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void LowerPaidPlan_AsksBeforeItEndsTheRunningOne()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+        var page = RenderSignedIn();
+
+        page.Find(".btn-select").Click();
+
+        _subscriptionConsumer.DidNotReceive().CheckoutAsync(Arg.Any<Guid>());
+        page.Find("[role=dialog]").TextContent.ShouldContain("Your Pro plan ends now and the Plus plan starts.");
+    }
+
+    [Fact]
+    public void LowerPaidPlan_Confirmed_BuysIt()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+        _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>()).Returns(
+            new ApiSaveResult<CheckoutSessionDto>(ApiActionResult.Success,
+                new CheckoutSessionDto("cs_test_1", "/subscription/success", "complete")));
+        var page = RenderSignedIn();
+        page.Find(".btn-select").Click();
+
+        page.Find("[role=dialog] .btn-warning").Click();
+
+        _subscriptionConsumer.Received(1).CheckoutAsync(Arg.Any<Guid>());
+        Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/subscription/success");
+    }
+
+    [Fact]
+    public void UnknownCurrentPlan_OffersNoPurchaseAndTriesAgain()
+    {
+        var page = RenderSignedIn(); // the status call answers null
+        page.Find("[role=alert]").TextContent.ShouldContain(PricingRes.FailedToLoadStatus);
+        page.FindAll(".plan-card button").ShouldBeEmpty();
+        _subscriptionConsumer.GetStatusAsync().Returns(FreePlan);
+
+        page.Find(".btn-retry").Click();
+
+        page.WaitForAssertion(() => page.FindAll(".btn-upgrade").Count.ShouldBe(2));
+    }
+
+    [Fact]
+    public void AnonymousVisitor_IsNotAskedForAStatus()
+    {
+        UseCulture("en-GB");
+
+        var page = Render<Pricing>();
+
+        page.WaitForAssertion(() => page.FindAll(".plan-card").Count.ShouldBe(3));
+        _subscriptionConsumer.DidNotReceive().GetStatusAsync();
+    }
+
+    [Fact]
+    public void EachPlanButton_IsDescribedByItsPlanName()
+    {
+        UseCulture("en-GB");
+
+        var page = Render<Pricing>();
+
+        page.WaitForAssertion(() => page.FindAll(".plan-card").Count.ShouldBe(3));
+        foreach (var card in page.FindAll(".plan-card"))
+        {
+            card.QuerySelector("button")!.GetAttribute("aria-describedby").ShouldBe(card.QuerySelector(".plan-name")!.Id);
+        }
     }
 
     protected override void Dispose(bool disposing)

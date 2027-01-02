@@ -54,12 +54,6 @@
 	<data name="ActiveSince" xml:space="preserve">
 		<value>Active since:</value>
 	</data>
-	<data name="NextRenewal" xml:space="preserve">
-		<value>Next renewal:</value>
-	</data>
-	<data name="Renewal" xml:space="preserve">
-		<value>Renewal:</value>
-	</data>
 	<data name="NoExpiry" xml:space="preserve">
 		<value>No expiry (lifetime)</value>
 	</data>
@@ -80,9 +74,6 @@
 	</data>
 	<data name="ChangePlan" xml:space="preserve">
 		<value>Change plan</value>
-	</data>
-	<data name="Cancelling" xml:space="preserve">
-		<value>Cancelling…</value>
 	</data>
 	<data name="CancelSubscription" xml:space="preserve">
 		<value>Cancel subscription</value>

@@ -15,6 +15,7 @@ namespace FitEdu.Web.Pages;
 public partial class Billing
 {
     private const string GreekLanguageCode = "el";
+    private const int ReferenceLength = 20;
 
     [Inject] private ISubscriptionConsumer SubscriptionService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
@@ -32,6 +33,7 @@ public partial class Billing
     private string? _cancelMessage;
     private bool _cancelSuccess;
     private int _page = 1;
+    private int _latestRequest;
     private int _pageSize = 10;
     private static readonly int[] PageSizeOptions = [10, 25, 50];
     private string _sortBy = "createdat";
@@ -55,22 +57,30 @@ public partial class Billing
 
     private async Task LoadBillingOverviewAsync()
     {
+        var request = ++_latestRequest;
         _loading = true;
         _error = null;
         try
         {
-            _overview = await SubscriptionService.GetBillingOverviewAsync(_page, _pageSize, _sortBy, _sortDir);
-            if (_overview is null) // the client answers null when the API refused or could not be reached
+            var overview = await SubscriptionService.GetBillingOverviewAsync(_page, _pageSize, _sortBy, _sortDir);
+            if (request != _latestRequest) // a newer sort or page has been asked for since
+                return;
+
+            if (overview is null) // the client answers null when the API refused or could not be reached
                 _error = ErrorMessagesRes.FailedToLoadBilling;
+            else
+                _overview = overview;
         }
         catch (Exception ex)
         {
-            _error = ErrorMessagesRes.FailedToLoadBilling;
+            if (request == _latestRequest)
+                _error = ErrorMessagesRes.FailedToLoadBilling;
             LogBillingLoadFailed(_logger, ex);
         }
         finally
         {
-            _loading = false;
+            if (request == _latestRequest)
+                _loading = false;
         }
     }
 
@@ -91,7 +101,7 @@ public partial class Billing
     {
         if (_overview is { Transactions.HasPreviousPage: true })
         {
-            _page--;
+            _page = _overview.Transactions.Page - 1; // a double click asks for the same page
             await LoadBillingOverviewAsync();
         }
     }
@@ -100,7 +110,7 @@ public partial class Billing
     {
         if (_overview is { Transactions.HasNextPage: true })
         {
-            _page++;
+            _page = _overview.Transactions.Page + 1;
             await LoadBillingOverviewAsync();
         }
     }
@@ -144,6 +154,10 @@ public partial class Billing
     private void CloseCancelDialog() => _showCancelConfirm = false;
 
     private void GoToPricing() => Navigation.NavigateTo("/pricing");
+
+    /// <summary>The start of a payment reference, with "…" when something was cut off.</summary>
+    private static string ShortReference(string reference) =>
+        reference.Length <= ReferenceLength ? reference : $"{reference[..ReferenceLength]}…";
 
     /// <summary>How many courses the current plan lets the member run at once.</summary>
     private static string CourseLimitLabel(int maxCourses) =>

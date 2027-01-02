@@ -10,7 +10,8 @@
         <h1>@BillingRes.PageHeading</h1>
     </header>
 
-    @if (_loading)
+    @* A new sort or page keeps the shown rows while it loads, so the keyboard focus stays where it was. *@
+    @if (_loading && _overview is null)
     {
         <LoadingSpinner Label="@BillingRes.LoadingBilling" />
     }
@@ -19,7 +20,8 @@
         <p class="text-danger" role="alert">@_error</p>
         <button class="btn btn-secondary" @onclick="LoadBillingOverviewAsync">@GlobalRes.TryAgain</button>
     }
-    else if (_overview is not null)
+
+    @if (_overview is not null)
     {
         @* ── Current Plan Card ── *@
         <section class="billing-section" aria-labelledby="billing-current-plan">
@@ -38,20 +40,10 @@
                             <dt>@BillingRes.ActiveSince</dt>
                             <dd>@(_overview.CurrentSubscription is { } current ? SiteClock.ToSiteTime(current.StartedAt).ToString("d") : null)</dd>
                         </div>
-                        @if (_overview.CurrentSubscription?.ExpiresAt is not null)
-                        {
-                            <div>
-                                <dt>@(IsCancelled ? BillingRes.AccessUntil : BillingRes.NextRenewal)</dt>
-                                <dd>@SiteClock.ToSiteTime(_overview.CurrentSubscription.ExpiresAt.Value).ToString("d")</dd>
-                            </div>
-                        }
-                        else
-                        {
-                            <div>
-                                <dt>@BillingRes.Renewal</dt>
-                                <dd>@BillingRes.NoExpiry</dd>
-                            </div>
-                        }
+                        <div>
+                            <dt>@BillingRes.AccessUntil</dt>
+                            <dd>@(_overview.CurrentSubscription?.ExpiresAt is { } accessEnd ? SiteClock.ToSiteTime(accessEnd).ToString("d") : BillingRes.NoExpiry)</dd>
+                        </div>
                     </dl>
 
                     @if (_overview.CurrentSubscription?.Features is not null)
@@ -130,14 +122,14 @@
                             <SortableColumnHeader ColumnKey="createdat" Label="@BillingRes.ColDate"
                                                   CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
                                                   OnSort="OnSort" />
-                            <th>@BillingRes.ColDescription</th>
+                            <th scope="col">@BillingRes.ColDescription</th>
                             <SortableColumnHeader ColumnKey="plan" Label="@BillingRes.ColPlan"
                                                   CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
                                                   OnSort="OnSort" />
                             <SortableColumnHeader ColumnKey="amount" Label="@BillingRes.ColAmount"
                                                   CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
                                                   OnSort="OnSort" />
-                            <th>@BillingRes.ColReference</th>
+                            <th scope="col">@BillingRes.ColReference</th>
                         </tr>
                     </HeaderRow>
                     <RowTemplate Context="tx">
@@ -164,7 +156,7 @@
                             <td data-label="@BillingRes.ColReference" class="tx-ref">
                                 @if (!string.IsNullOrEmpty(tx.StripeSessionId))
                                 {
-                                    <code>@tx.StripeSessionId[..Math.Min(20, tx.StripeSessionId.Length)]…</code>
+                                    <code>@ShortReference(tx.StripeSessionId)</code>
                                 }
                                 else
                                 {

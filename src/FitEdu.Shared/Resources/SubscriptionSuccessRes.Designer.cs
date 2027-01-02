@@ -97,15 +97,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Renews:.
-        /// </summary>
-        public static string LabelRenews {
-            get {
-                return ResourceManager.GetString("LabelRenews", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Started:.
         /// </summary>
         public static string LabelStarted {

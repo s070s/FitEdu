@@ -35,10 +35,21 @@
     }
     else if (_error is not null)
     {
-        <p class="text-danger" role="alert">@_error</p>
+        <div class="pricing-load-error">
+            <p class="text-danger" role="alert">@_error</p>
+            <button class="btn btn-secondary btn-retry" @onclick="LoadAsync">@GlobalRes.TryAgain</button>
+        </div>
     }
     else
     {
+        @if (IsStatusUnknown)
+        {
+            <div class="pricing-load-error">
+                <p class="text-danger" role="alert">@PricingRes.FailedToLoadStatus</p>
+                <button class="btn btn-secondary btn-retry" @onclick="LoadAsync">@GlobalRes.TryAgain</button>
+            </div>
+        }
+
         <div class="pricing-grid">
             @foreach (var plan in _plans)
             {
@@ -85,9 +96,13 @@
 
                     <AuthorizeView>
                         <Authorized>
-                            @if (isCurrent)
+                            @if (IsStatusUnknown)
                             {
-                                <button class="btn-plan btn-current" disabled>@PricingRes.BtnCurrentPlan</button>
+                                @* Nothing is offered while the member's own plan is not known. *@
+                            }
+                            else if (isCurrent)
+                            {
+                                <button class="btn-plan btn-current" aria-describedby="plan-name-@plan.Id" disabled>@PricingRes.BtnCurrentPlan</button>
                             }
                             else if (_isImpersonating)
                             {
@@ -95,32 +110,32 @@
                             }
                             else if (isUpgrade)
                             {
-                                <button class="btn-plan btn-upgrade" @onclick="() => Checkout(plan.Id)" disabled="@_processing">
-                                    @(_processing ? PricingRes.Processing : PricingRes.BtnUpgrade)
+                                <button class="btn-plan btn-upgrade" aria-describedby="plan-name-@plan.Id" @onclick="() => SelectPlan(plan)" disabled="@_processing">
+                                    @(_processingPlanId == plan.Id ? PricingRes.Processing : PricingRes.BtnUpgrade)
                                 </button>
                             }
                             else if (plan.Tier == SubscriptionTier.Free && _currentStatus is not null && _currentStatus.Tier > SubscriptionTier.Free)
                             {
                                 if (_currentStatus.CancelledAt is null)
                                 {
-                                    <button class="btn-plan btn-downgrade" @onclick="RequestCancel" disabled="@_processing">
-                                        @(_processing ? PricingRes.Processing : PricingRes.BtnDowngradeToFree)
+                                    <button class="btn-plan btn-downgrade" aria-describedby="plan-name-@plan.Id" @onclick="RequestCancel" disabled="@_processing">
+                                        @PricingRes.BtnDowngradeToFree
                                     </button>
                                 }
                             }
                             else if (plan.Price == 0)
                             {
-                                <button class="btn-plan btn-free" disabled>@PricingRes.BtnIncluded</button>
+                                <button class="btn-plan btn-free" aria-describedby="plan-name-@plan.Id" disabled>@PricingRes.BtnIncluded</button>
                             }
                             else
                             {
-                                <button class="btn-plan btn-select" @onclick="() => Checkout(plan.Id)" disabled="@_processing">
-                                    @(_processing ? PricingRes.Processing : PricingRes.BtnSelectPlan)
+                                <button class="btn-plan btn-select" aria-describedby="plan-name-@plan.Id" @onclick="() => SelectPlan(plan)" disabled="@_processing">
+                                    @(_processingPlanId == plan.Id ? PricingRes.Processing : PricingRes.BtnSelectPlan)
                                 </button>
                             }
                         </Authorized>
                         <NotAuthorized>
-                            <button class="btn-plan btn-select" @onclick="NavigateToRegister">
+                            <button class="btn-plan btn-select" aria-describedby="plan-name-@plan.Id" @onclick="NavigateToRegister">
                                 @PricingRes.BtnGetStarted
                             </button>
                         </NotAuthorized>
@@ -138,6 +153,19 @@
                 @_actionMessage
             </div>
         }
+
+        <ConfirmModal IsVisible="_switchTarget is not null"
+                      Title="@PricingRes.SwitchConfirmTitle"
+                      ConfirmLabel="@PricingRes.SwitchConfirm"
+                      CancelLabel="@BillingRes.KeepSubscription"
+                      ConfirmButtonClass="btn-warning"
+                      IsBusy="_processing"
+                      OnConfirm="ConfirmSwitch"
+                      OnCancel="CloseSwitchDialog">
+            <BodyContent>
+                <p class="mb-0">@string.Format(PricingRes.SwitchConfirmBody, CurrentPlanName, TierLabels.Name(_switchTarget!.Tier))</p>
+            </BodyContent>
+        </ConfirmModal>
 
         <ConfirmModal IsVisible="_showCancelConfirm"
                       Title="@BillingRes.CancelConfirmTitle"

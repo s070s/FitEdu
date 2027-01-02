@@ -162,4 +162,16 @@
 	<data name="TierPro" xml:space="preserve">
 		<value>Pro</value>
 	</data>
+	<data name="FailedToLoadStatus" xml:space="preserve">
+		<value>Δεν ήταν δυνατή η φόρτωση του πλάνου σου. Δοκίμασε ξανά.</value>
+	</data>
+	<data name="SwitchConfirmTitle" xml:space="preserve">
+		<value>Αλλαγή πλάνου;</value>
+	</data>
+	<data name="SwitchConfirmBody" xml:space="preserve">
+		<value>Το πλάνο {0} λήγει τώρα και ξεκινά το πλάνο {1}. Ο χρόνος που απομένει στο {0} δεν πιστώνεται.</value>
+	</data>
+	<data name="SwitchConfirm" xml:space="preserve">
+		<value>Αλλαγή πλάνου</value>
+	</data>
 </root>

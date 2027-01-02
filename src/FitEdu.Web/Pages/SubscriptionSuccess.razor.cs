@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using FitEdu.Web.Consumers;
 using FitEdu.Application.DTOs;
+using FitEdu.Domain.Enums;
 
 namespace FitEdu.Web.Pages;
 
@@ -13,20 +14,30 @@ public partial class SubscriptionSuccess
     private UserSubscriptionStatusDto? _status;
     private bool _loading = true;
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
     {
+        _loading = true;
+        UserSubscriptionStatusDto? status = null;
         try
         {
-            _status = await SubscriptionService.GetStatusAsync();
+            status = await SubscriptionService.GetStatusAsync();
         }
         catch (Exception ex)
         {
             LogStatusLoadFailed(_logger, ex);
         }
-        finally
+
+        // Nothing was bought on Free, so there is nothing to confirm; the spinner stays until the page changes.
+        if (status is { Tier: SubscriptionTier.Free })
         {
-            _loading = false;
+            Navigation.NavigateTo("/pricing", replace: true);
+            return;
         }
+
+        _status = status;
+        _loading = false;
     }
 
     private void GoToCourses() => Navigation.NavigateTo("/courses");

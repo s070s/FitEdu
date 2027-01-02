@@ -28,7 +28,7 @@
                 @if (_status.ExpiresAt.HasValue)
                 {
                     <div>
-                        <dt>@SubscriptionSuccessRes.LabelRenews</dt>
+                        <dt>@BillingRes.AccessUntil</dt>
                         <dd>@SiteClock.ToSiteTime(_status.ExpiresAt.Value).ToString("d")</dd>
                     </div>
                 }
@@ -44,8 +44,9 @@
     {
         <section class="success-card card-surface success-card--error" aria-labelledby="success-error">
             <div class="success-icon success-icon--muted" aria-hidden="true"><span class="bi bi-exclamation-circle"></span></div>
-            <p id="success-error" class="success-lead">@SubscriptionSuccessRes.UnableToLoad</p>
+            <h1 id="success-error" class="success-lead h5">@SubscriptionSuccessRes.UnableToLoad</h1>
             <div class="success-actions">
+                <button class="btn-cta btn-retry" @onclick="LoadAsync">@GlobalRes.TryAgain</button>
                 <button class="btn-cta btn-cta--ghost" @onclick="GoToPricing">@SubscriptionSuccessRes.BtnBackToPricing</button>
             </div>
         </section>

@@ -70,15 +70,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Cancelling....
-        /// </summary>
-        public static string Cancelling {
-            get {
-                return ResourceManager.GetString("Cancelling", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Cancel Subscription.
         /// </summary>
         public static string CancelSubscription {
@@ -241,15 +232,6 @@ namespace FitEdu.Shared.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Next renewal:.
-        /// </summary>
-        public static string NextRenewal {
-            get {
-                return ResourceManager.GetString("NextRenewal", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to No expiry (lifetime).
         /// </summary>
         public static string NoExpiry {
@@ -282,15 +264,6 @@ namespace FitEdu.Shared.Resources {
         public static string PageTitle {
             get {
                 return ResourceManager.GetString("PageTitle", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Renewal:.
-        /// </summary>
-        public static string Renewal {
-            get {
-                return ResourceManager.GetString("Renewal", resourceCulture);
             }
         }
         

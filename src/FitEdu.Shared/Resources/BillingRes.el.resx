@@ -54,12 +54,6 @@
 	<data name="ActiveSince" xml:space="preserve">
 		<value>Ενεργό από:</value>
 	</data>
-	<data name="NextRenewal" xml:space="preserve">
-		<value>Επόμενη ανανέωση:</value>
-	</data>
-	<data name="Renewal" xml:space="preserve">
-		<value>Ανανέωση:</value>
-	</data>
 	<data name="NoExpiry" xml:space="preserve">
 		<value>Χωρίς λήξη (εφ' όρου ζωής)</value>
 	</data>
@@ -80,9 +74,6 @@
 	</data>
 	<data name="ChangePlan" xml:space="preserve">
 		<value>Αλλαγή πλάνου</value>
-	</data>
-	<data name="Cancelling" xml:space="preserve">
-		<value>Ακύρωση…</value>
 	</data>
 	<data name="CancelSubscription" xml:space="preserve">
 		<value>Ακύρωση συνδρομής</value>

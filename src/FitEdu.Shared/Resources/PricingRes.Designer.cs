@@ -428,5 +428,42 @@ namespace FitEdu.Shared.Resources {
                 return ResourceManager.GetString("TierPro", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Couldn't load your current plan. Please try again.
+        /// </summary>
+        public static string FailedToLoadStatus {
+            get {
+                return ResourceManager.GetString("FailedToLoadStatus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Switch plan?
+        /// </summary>
+        public static string SwitchConfirmTitle {
+            get {
+                return ResourceManager.GetString("SwitchConfirmTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Your {0} plan ends now and the {1} plan starts. The time left on {0} is not credited.
+        /// </summary>
+        public static string SwitchConfirmBody {
+            get {
+                return ResourceManager.GetString("SwitchConfirmBody", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Switch plan
+        /// </summary>
+        public static string SwitchConfirm {
+            get {
+                return ResourceManager.GetString("SwitchConfirm", resourceCulture);
+            }
+        }
+        
     }
 }

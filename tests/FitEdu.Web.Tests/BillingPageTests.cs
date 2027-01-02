@@ -150,6 +150,91 @@ public class BillingPageTests : BunitContext
     }
 
     [Fact]
+    public void ExpiringPlan_SaysWhenAccessEndsAndPromisesNoRenewal()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+
+        var page = Render<Billing>();
+
+        page.WaitForAssertion(() => page.Find(".plan-dates").TextContent.ShouldContain(BillingRes.AccessUntil));
+        page.Find(".plan-dates").TextContent.ShouldNotContain("renewal", Case.Insensitive);
+    }
+
+    [Fact]
+    public void Cancel_ThenTheReloadFails_KeepsThePlanAndTheMessage()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+        _subscriptionConsumer.CancelAsync().Returns(new ApiSaveResult<CancelSubscriptionResultDto>(
+            ApiActionResult.Success, new CancelSubscriptionResultDto(true, "Your Pro plan has been cancelled.")));
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find(".btn-cancel-plan"));
+        page.Find(".btn-cancel-plan").Click();
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns((BillingOverviewDto?)null);
+
+        page.Find(".btn-warning").Click();
+
+        page.WaitForAssertion(() => page.Find(".cancel-msg[role=status]").TextContent.ShouldContain("has been cancelled"));
+        page.Markup.ShouldContain(ErrorMessagesRes.FailedToLoadBilling);
+        page.FindAll(".current-plan-card").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Sorting_KeepsTheTableWhileTheNewRowsLoad()
+    {
+        UseCulture("en-GB");
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find("th[tabindex]"));
+        var pending = new TaskCompletionSource<BillingOverviewDto?>();
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(pending.Task);
+
+        page.Find("th[tabindex]").Click();
+
+        page.FindAll(".transactions-table").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void ALateAnswer_DoesNotReplaceANewerOne()
+    {
+        UseCulture("en-GB");
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find("th[tabindex]"));
+        var older = new TaskCompletionSource<BillingOverviewDto?>();
+        var newer = new TaskCompletionSource<BillingOverviewDto?>();
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(older.Task, newer.Task);
+        page.Find("th[tabindex]").Click();
+        page.Find("th[tabindex]").Click();
+
+        newer.SetResult(new BillingOverviewDto());
+        older.SetResult(null);
+
+        page.WaitForAssertion(() => page.Markup.ShouldContain(BillingRes.NoTransactions));
+        page.Markup.ShouldNotContain(ErrorMessagesRes.FailedToLoadBilling);
+    }
+
+    [Fact]
+    public void ShortReference_IsShownWhole()
+    {
+        UseCulture("en-GB");
+        var purchase = new BillingTransactionDto(Guid.NewGuid(), "Pro", SubscriptionTier.Pro, 19.99m, "eur",
+            nameof(BillingTransactionType.Purchase), EnglishDescription, StripeSessionId: "cs_test_1", DateTime.UtcNow);
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(new BillingOverviewDto { Transactions = new PagedResult<BillingTransactionDto>([purchase], 1, 1, 10) });
+
+        var page = Render<Billing>();
+
+        page.WaitForAssertion(() => page.Find(".tx-ref code").TextContent.ShouldBe("cs_test_1"));
+    }
+
+    [Fact]
     public void Impersonating_OffersNoCancel()
     {
         UseCulture("en-GB");

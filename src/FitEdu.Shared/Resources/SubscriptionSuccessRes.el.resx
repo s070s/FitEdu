@@ -57,9 +57,6 @@
 	<data name="LabelStarted" xml:space="preserve">
 		<value>Έναρξη:</value>
 	</data>
-	<data name="LabelRenews" xml:space="preserve">
-		<value>Ανανέωση:</value>
-	</data>
 	<data name="BtnBrowseCourses" xml:space="preserve">
 		<value>Δες τα προγράμματα</value>
 	</data>

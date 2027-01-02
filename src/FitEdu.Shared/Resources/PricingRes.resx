@@ -162,4 +162,16 @@
 	<data name="TierPro" xml:space="preserve">
 		<value>Pro</value>
 	</data>
+	<data name="FailedToLoadStatus" xml:space="preserve">
+		<value>Couldn't load your current plan. Please try again.</value>
+	</data>
+	<data name="SwitchConfirmTitle" xml:space="preserve">
+		<value>Switch plan?</value>
+	</data>
+	<data name="SwitchConfirmBody" xml:space="preserve">
+		<value>Your {0} plan ends now and the {1} plan starts. The time left on {0} is not credited.</value>
+	</data>
+	<data name="SwitchConfirm" xml:space="preserve">
+		<value>Switch plan</value>
+	</data>
 </root>
