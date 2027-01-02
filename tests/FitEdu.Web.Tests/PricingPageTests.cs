@@ -13,6 +13,7 @@ using FitEdu.Shared.Resources;
 using FitEdu.TestSupport;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Pages;
+using FitEdu.Web.Shared.Components.Data;
 using Shouldly;
 using Xunit;
 
@@ -258,6 +259,66 @@ public class PricingPageTests : BunitContext
 
         _subscriptionConsumer.Received(1).CheckoutAsync(Arg.Any<Guid>());
         Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/subscription/success");
+    }
+
+    [Fact]
+    public void HigherPaidPlan_AlsoAsksBeforeItEndsTheRunningOne()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(
+            new UserSubscriptionStatusDto(SubscriptionTier.Plus, "Plus", new DateTime(2026, 4, 1),
+                new DateTime(2026, 5, 1, 9, 0, 0, DateTimeKind.Utc), true, null));
+        var page = RenderSignedIn();
+
+        page.Find(".btn-upgrade").Click();
+
+        _subscriptionConsumer.DidNotReceive().CheckoutAsync(Arg.Any<Guid>());
+        page.Find("[role=dialog]").TextContent.ShouldContain("Your Plus plan ends now and the Pro plan starts.");
+    }
+
+    [Fact]
+    public void ASecondConfirm_BuysOnceAndLeavesTheDialogOpen()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+        _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>())
+            .Returns(new TaskCompletionSource<ApiSaveResult<CheckoutSessionDto>>().Task);
+        var page = RenderSignedIn();
+        page.Find(".btn-select").Click();
+        var confirm = page.FindComponent<ConfirmModal>().Instance.OnConfirm;
+
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+
+        _subscriptionConsumer.Received(1).CheckoutAsync(Arg.Any<Guid>());
+        page.FindAll("[role=dialog]").Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Checkout_Refused_MovesTheFocusToTheReason()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(FreePlan);
+        _subscriptionConsumer.CheckoutAsync(Arg.Any<Guid>()).Returns(
+            new ApiSaveResult<CheckoutSessionDto>(ApiActionResult.Refused(HttpStatusCode.ServiceUnavailable, null)));
+        var page = RenderSignedIn();
+
+        page.Find(".btn-upgrade").Click();
+
+        page.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke());
+    }
+
+    [Fact]
+    public void ASecondCancel_IsNotSent()
+    {
+        _subscriptionConsumer.GetStatusAsync().Returns(ProUntilMay());
+        _subscriptionConsumer.CancelAsync()
+            .Returns(new TaskCompletionSource<ApiSaveResult<CancelSubscriptionResultDto>>().Task);
+        var page = RenderSignedIn();
+        page.Find(".btn-downgrade").Click();
+        var confirm = page.FindComponents<ConfirmModal>().Single(modal => modal.Instance.IsVisible).Instance.OnConfirm;
+
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+
+        _subscriptionConsumer.Received(1).CancelAsync();
     }
 
     [Fact]

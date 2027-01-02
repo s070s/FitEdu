@@ -14,6 +14,7 @@ using FitEdu.Shared.Resources.Messages;
 using FitEdu.TestSupport;
 using FitEdu.Web.Consumers;
 using FitEdu.Web.Pages;
+using FitEdu.Web.Shared.Components.Data;
 using Shouldly;
 using Xunit;
 
@@ -147,6 +148,7 @@ public class BillingPageTests : BunitContext
         page.Find(".btn-warning").Click();
 
         page.WaitForAssertion(() => page.Find(".cancel-msg[role=alert]").TextContent.ShouldContain(ErrorMessagesRes.SubscriptionJustChanged));
+        page.WaitForAssertion(() => JSInterop.VerifyFocusAsyncInvoke());
     }
 
     [Fact]
@@ -232,6 +234,79 @@ public class BillingPageTests : BunitContext
         var page = Render<Billing>();
 
         page.WaitForAssertion(() => page.Find(".tx-ref code").TextContent.ShouldBe("cs_test_1"));
+    }
+
+    private void ReturnsPages(int page, Task<BillingOverviewDto?>? next = null)
+    {
+        var shown = new BillingOverviewDto
+        {
+            Transactions = new PagedResult<BillingTransactionDto>([], 50, page, 10, "createdat", "desc")
+        };
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(Task.FromResult<BillingOverviewDto?>(shown), next ?? Task.FromResult<BillingOverviewDto?>(shown));
+    }
+
+    [Fact]
+    public void Paging_WaitsForTheRowsThatAreLoading()
+    {
+        UseCulture("en-GB");
+        ReturnsPages(page: 2, next: new TaskCompletionSource<BillingOverviewDto?>().Task);
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find("th[tabindex]"));
+        page.Find("th[tabindex]").Click(); // still loading from here on
+        _subscriptionConsumer.ClearReceivedCalls();
+        var toolbar = page.FindComponent<AdminPaginationToolbar>().Instance;
+
+        page.InvokeAsync(() => { _ = toolbar.OnNextPage.InvokeAsync(); });
+        page.InvokeAsync(() => { _ = toolbar.OnPreviousPage.InvokeAsync(); });
+
+        _subscriptionConsumer.DidNotReceive()
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public void AFailedSort_SaysSoByTheTableAndKeepsTheShownOrder()
+    {
+        UseCulture("en-GB");
+        var purchase = new BillingTransactionDto(Guid.NewGuid(), "Pro", SubscriptionTier.Pro, 19.99m, "eur",
+            nameof(BillingTransactionType.Purchase), EnglishDescription, StripeSessionId: null, DateTime.UtcNow);
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns(new BillingOverviewDto
+            {
+                Transactions = new PagedResult<BillingTransactionDto>([purchase], 1, 1, 10, "createdat", "desc")
+            });
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find("th[tabindex]"));
+        _subscriptionConsumer
+            .GetBillingOverviewAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<string>(), Arg.Any<string>())
+            .Returns((BillingOverviewDto?)null);
+
+        page.FindAll("th[tabindex]")[2].Click(); // amount
+
+        var history = page.Find("[aria-labelledby=billing-history]");
+        history.QuerySelector("[role=alert]")!.TextContent.ShouldBe(ErrorMessagesRes.FailedToLoadBilling);
+        page.FindAll("th[tabindex]")[0].GetAttribute("aria-sort").ShouldBe("descending");
+        page.FindAll("th[tabindex]")[2].GetAttribute("aria-sort").ShouldBe("none");
+    }
+
+    [Fact]
+    public void ASecondCancel_IsNotSent()
+    {
+        UseCulture("en-GB");
+        ReturnsAPlan(cancelledAt: null);
+        _subscriptionConsumer.CancelAsync()
+            .Returns(new TaskCompletionSource<ApiSaveResult<CancelSubscriptionResultDto>>().Task);
+        var page = Render<Billing>();
+        page.WaitForAssertion(() => page.Find(".btn-cancel-plan"));
+        page.Find(".btn-cancel-plan").Click();
+        var confirm = page.FindComponent<ConfirmModal>().Instance.OnConfirm;
+
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+        page.InvokeAsync(() => { _ = confirm.InvokeAsync(); });
+
+        _subscriptionConsumer.Received(1).CancelAsync();
     }
 
     [Fact]

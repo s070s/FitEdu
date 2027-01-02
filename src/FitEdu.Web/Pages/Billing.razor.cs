@@ -39,7 +39,10 @@ public partial class Billing
     private string _sortBy = "createdat";
     private string _sortDir = "desc";
 
-    /// <summary>The cancel button is gone after a cancellation, so the keyboard focus moves to the message.</summary>
+    /// <summary>
+    /// The cancel button is gone after a cancellation, also one made in another window, so the keyboard
+    /// focus moves to the message.
+    /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!_focusMessage || _showCancelConfirm || _cancelMessage is null)
@@ -99,16 +102,16 @@ public partial class Billing
 
     private async Task PreviousPage()
     {
-        if (_overview is { Transactions.HasPreviousPage: true })
+        if (!_loading && _overview is { Transactions.HasPreviousPage: true })
         {
-            _page = _overview.Transactions.Page - 1; // a double click asks for the same page
+            _page = _overview.Transactions.Page - 1;
             await LoadBillingOverviewAsync();
         }
     }
 
     private async Task NextPage()
     {
-        if (_overview is { Transactions.HasNextPage: true })
+        if (!_loading && _overview is { Transactions.HasNextPage: true })
         {
             _page = _overview.Transactions.Page + 1;
             await LoadBillingOverviewAsync();
@@ -124,6 +127,9 @@ public partial class Billing
 
     private async Task CancelSubscription()
     {
+        if (_cancelling) // a second click that was already on its way
+            return;
+
         _cancelling = true;
         _cancelMessage = null;
         try
@@ -145,7 +151,7 @@ public partial class Billing
         {
             _cancelling = false;
             _showCancelConfirm = false;
-            _focusMessage = _cancelSuccess;
+            _focusMessage = true;
         }
     }
 
@@ -154,6 +160,11 @@ public partial class Billing
     private void CloseCancelDialog() => _showCancelConfirm = false;
 
     private void GoToPricing() => Navigation.NavigateTo("/pricing");
+
+    /// <summary>The order of the rows on screen; a sort that is loading or failed has not changed it.</summary>
+    private string ShownSortBy => _overview?.Transactions.SortBy ?? _sortBy;
+
+    private string ShownSortDir => _overview?.Transactions.SortDir ?? _sortDir;
 
     /// <summary>The start of a payment reference, with "…" when something was cut off.</summary>
     private static string ShortReference(string reference) =>

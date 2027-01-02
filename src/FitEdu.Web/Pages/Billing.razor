@@ -15,7 +15,7 @@
     {
         <LoadingSpinner Label="@BillingRes.LoadingBilling" />
     }
-    else if (_error is not null)
+    else if (_error is not null && _overview is null)
     {
         <p class="text-danger" role="alert">@_error</p>
         <button class="btn btn-secondary" @onclick="LoadBillingOverviewAsync">@GlobalRes.TryAgain</button>
@@ -109,6 +109,13 @@
         <section class="billing-section" aria-labelledby="billing-history">
             <h2 id="billing-history">@BillingRes.TransactionHistory</h2>
 
+            @* A later load that fails is reported here, by the rows it was asked for. *@
+            @if (_error is not null)
+            {
+                <p class="text-danger" role="alert">@_error</p>
+                <button class="btn btn-secondary mb-3" @onclick="LoadBillingOverviewAsync">@GlobalRes.TryAgain</button>
+            }
+
             @if (_overview.Transactions.TotalCount == 0)
             {
                 <p class="text-light-muted">@BillingRes.NoTransactions</p>
@@ -120,14 +127,14 @@
                     <HeaderRow>
                         <tr>
                             <SortableColumnHeader ColumnKey="createdat" Label="@BillingRes.ColDate"
-                                                  CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
+                                                  CurrentSortBy="@ShownSortBy" CurrentSortDir="@ShownSortDir"
                                                   OnSort="OnSort" />
                             <th scope="col">@BillingRes.ColDescription</th>
                             <SortableColumnHeader ColumnKey="plan" Label="@BillingRes.ColPlan"
-                                                  CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
+                                                  CurrentSortBy="@ShownSortBy" CurrentSortDir="@ShownSortDir"
                                                   OnSort="OnSort" />
                             <SortableColumnHeader ColumnKey="amount" Label="@BillingRes.ColAmount"
-                                                  CurrentSortBy="@_sortBy" CurrentSortDir="@_sortDir"
+                                                  CurrentSortBy="@ShownSortBy" CurrentSortDir="@ShownSortDir"
                                                   OnSort="OnSort" />
                             <th scope="col">@BillingRes.ColReference</th>
                         </tr>

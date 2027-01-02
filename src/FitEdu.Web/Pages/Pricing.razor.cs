@@ -75,9 +75,14 @@ public partial class Pricing
     /// <summary>A signed-in member whose own plan could not be loaded.</summary>
     private bool IsStatusUnknown => _isSignedIn && _currentStatus is null;
 
-    /// <summary>A cheaper paid plan replaces the running one at once, so the member confirms it first.</summary>
-    private bool IsLowerPaidPlan(SubscriptionPlanDto plan) =>
-        _currentStatus is not null && plan.Tier > SubscriptionTier.Free && plan.Tier < _currentStatus.Tier;
+    /// <summary>
+    /// Another paid plan replaces the running one at once and its remaining time is not credited,
+    /// so the member confirms it first.
+    /// </summary>
+    private bool ReplacesARunningPaidPlan(SubscriptionPlanDto plan) =>
+        _currentStatus is { Tier: > SubscriptionTier.Free } current
+        && plan.Tier > SubscriptionTier.Free
+        && plan.Name != current.PlanName;
 
     /// <summary>
     /// The message sits under the plan cards, and the cancel button is gone after a cancellation, so the
@@ -124,7 +129,7 @@ public partial class Pricing
 
     private Task SelectPlan(SubscriptionPlanDto plan)
     {
-        if (!IsLowerPaidPlan(plan))
+        if (!ReplacesARunningPaidPlan(plan))
             return Checkout(plan.Id);
 
         _switchTarget = plan;
@@ -133,7 +138,7 @@ public partial class Pricing
 
     private async Task ConfirmSwitch()
     {
-        if (_switchTarget is not { } plan)
+        if (_processing || _switchTarget is not { } plan) // a second click must not close the busy dialog
             return;
 
         await Checkout(plan.Id);
@@ -176,6 +181,9 @@ public partial class Pricing
 
     private async Task CancelSubscription()
     {
+        if (_processing) // a second click that was already on its way
+            return;
+
         _processing = true;
         _actionMessage = null;
         try
