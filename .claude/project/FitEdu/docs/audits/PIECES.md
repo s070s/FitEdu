@@ -359,9 +359,9 @@ Not a piece of its own: this task owns no files (FE-PIECE-06 keeps them all in p
 - Purpose: Plan comparison and mock checkout, billing history, post-checkout confirmation, upgrade prompt and money/limit text helpers.
 - Layer: Web UI; risk class: payments; task: FE-PIECE-10
 - Public surface: @page /pricing, /billing, /subscription/success
-- Lines: 1,301 production, 254 test, 804 data, 556 generated; 26 files
+- Lines: 1,301 production, 254 test, 804 data, 556 generated; 27 files
 - Source files: src/FitEdu.Shared/Resources/ BillingRes.Designer.cs, BillingRes.el.resx, BillingRes.resx, PricingRes.Designer.cs, PricingRes.el.resx, PricingRes.resx, SubscriptionSuccessRes.Designer.cs, SubscriptionSuccessRes.el.resx, SubscriptionSuccessRes.resx; src/FitEdu.Web/Extensions/ CourseLimitText.cs, MoneyFormatter.cs; src/FitEdu.Web/Pages/ Billing.razor, Billing.razor.cs, Billing.razor.css, Pricing.razor, Pricing.razor.cs, Pricing.razor.css, SubscriptionSuccess.razor, SubscriptionSuccess.razor.cs, SubscriptionSuccess.razor.css; src/FitEdu.Web/Shared/Components/Layout/ UpgradePrompt.razor, UpgradePrompt.razor.css
-- Tests: BillingPageTests, CourseLimitTextTests, MoneyFormatterTests, PricingPageTests
+- Tests: BillingPageTests, CourseLimitTextTests, MoneyFormatterTests, PricingPageTests, SubscriptionSuccessPageTests
 
 ### FE-PIECE-11 (order 349): Chat: services, API and hub
 

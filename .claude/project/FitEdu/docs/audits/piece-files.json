@@ -453,7 +453,8 @@
   "tests/FitEdu.Web.Tests/BillingPageTests.cs",
   "tests/FitEdu.Web.Tests/CourseLimitTextTests.cs",
   "tests/FitEdu.Web.Tests/MoneyFormatterTests.cs",
-  "tests/FitEdu.Web.Tests/PricingPageTests.cs"
+  "tests/FitEdu.Web.Tests/PricingPageTests.cs",
+  "tests/FitEdu.Web.Tests/SubscriptionSuccessPageTests.cs"
  ],
  "FE-PIECE-11": [
   "src/FitEdu.Application/ApiInterfaces/IChatCommandService.cs",

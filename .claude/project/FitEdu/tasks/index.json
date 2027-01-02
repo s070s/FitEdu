@@ -1,5 +1,5 @@
 {
-  "resume_task_id": "FE-PIECE-10",
+  "resume_task_id": "FE-PIECE-11",
   "resume_label": "next task",
   "tasks": [
     {
@@ -303,7 +303,7 @@
     {
       "task_id": "FE-PIECE-10",
       "execution_order": 348,
-      "status": "todo",
+      "status": "done",
       "owner_required": false,
       "depends_on": [
         "FE-INV-01"
